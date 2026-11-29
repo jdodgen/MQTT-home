@@ -3,8 +3,8 @@ import sqlite3
 # from paho.mqtt.client import Client
 # import const
 # import os
-import json
-import logging
+# import json
+# import logging
 import time
 from textwrap import wrap
 import http_common as const
@@ -54,7 +54,6 @@ class database:
     def close(self):
         self.con.commit()
         self.con.close()
-
 
     def replace_password(self, pw):
         if pw == "":
