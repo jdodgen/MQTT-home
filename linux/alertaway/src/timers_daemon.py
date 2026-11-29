@@ -134,6 +134,7 @@ async def main():
         timers_for_today = db.get_timers_for_today()
         # Load up fresh configs and spin up new clean tasks
         await start_timers(config.get_db_config()["lat_long"], timers_for_today, current_day_tasks)
+        # this is a hack to handle the time  change for DST if needed 2 hours after midnight
         await asyncio.sleep(TWO_HOURS_IN_SECONDS)
         for task in current_day_tasks:
             if not task.done():
