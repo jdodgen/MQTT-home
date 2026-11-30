@@ -35,26 +35,25 @@
         <textarea name="body" placeholder="Email Body" style="width: 100%; height: 60px;">{{ query.get('refill_body', '') }}</textarea>
         <br><br>
         <button type="submit"  type="submit" name = "state" value = "save">Save Event</button>
+
+
+        <table>
+            <tr><th>Name</th><th>Topic</th><th>Payload</th><th>Action</th></tr>
+            {% for data in events %}
+            <tr>
+                <td>{{ data['events_name'] }}</td>
+                <td>{{ data['topic'] }}</td>
+                <td>{{ data['matching_payload'] }}</td>
+                <td>
+                    <input type="hidden" name="event_id" value="{{  data['event_id']  }}">
+                    <input type="hidden" name="events_name" value="{{  data['events_name']  }}">
+                    <button type="submit" name = "state" value = "delete_edit">Delete & Edit</button>
+                    <a href="/manage?event_id={{ data['event_id'] }}&events_name={{ data['events_name'] }}">
+                        <button>Link cameras & emails</button></a>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
     </form>
-
-<table>
-    <tr><th>Name</th><th>Topic</th><th>Payload</th><th>Action</th></tr>
-    
-    {% for data in events %}
-    <tr>
-        <td>{{ data['events_name'] }}</td>
-        <td>{{ data['topic'] }}</td>
-        <td>{{ data['matching_payload'] }}</td>
-        <td>
-            <input type="hidden" name="event_id" value="{{  data['event_id']  }}">
-            <input type="hidden" name="events_name" value="{{  data['events_name']  }}">
-            <button type="submit" name = "state" value = "delete_edit">Delete & Edit</button>
-            <a href="/manage?event_id={{ data['event_id'] }}&events_name={{ data['events_name'] }}">
-                <button>Link cameras & emails</button></a>
-        </td>
-    </tr>
-    {% endfor %}
-</table>
-
 {% endblock %}
 
