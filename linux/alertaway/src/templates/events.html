@@ -46,13 +46,11 @@
         <td>{{ data['topic'] }}</td>
         <td>{{ data['matching_payload'] }}</td>
         <td>
-            <form action="/events/delete" method="post" style="display:inline;">
-                <input type="hidden" name="event_id" value="{{  data['event_id']  }}">
-                <input type="hidden" name="events_name" value="{{  data['events_name']  }}">
-                <button type="submit" name = "state" value = "delete_edit">Delete & Edit</button>
-            </form>
+            <input type="hidden" name="event_id" value="{{  data['event_id']  }}">
+            <input type="hidden" name="events_name" value="{{  data['events_name']  }}">
+            <button type="submit" name = "state" value = "delete_edit">Delete & Edit</button>
             <a href="/manage?event_id={{ data['event_id'] }}&events_name={{ data['events_name'] }}">
-				<button>Link cameras & emails</button></a>
+                <button>Link cameras & emails</button></a>
         </td>
     </tr>
     {% endfor %}
