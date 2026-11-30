@@ -3,38 +3,48 @@
 {% block content %}  <!-- put body here without <body> -->
     <h2>Add / Edit Event</h2>
     <form action="/" method="post">
-        <button type="submit"  type="submit" name = "state" value = "restart">Restart email Daemon</button><br>
+        <button type="submit" name = "state" value = "restart">Restart Email Daemon</button><br>
         <font color="red">{{ msg }}</font><br>&nbsp<br>
-        <input type="text" name="events_name" placeholder="Event Name" value="{{ query.get('refill_name', '') }}" required><br>
-        {% if query.get('refill_topic', None) %} 
-        <input type="text" name="mqtt_topic" placeholder="Topic" value="{{ query.get('refill_topic', '') }}"><br>
-        <input type="text" name="default_refill_feature_id" placeholder="Topic" value="{{ query.get('default_refill_feature_id', '') }}"><br>
+        <input type="text" name="events_name" placeholder="Event Name" value="{{ query.get('events_name', '') }}"><br>
+        {% if query.get('topic', None) %} 
+        <!-- <input type="text" name="mqtt_topic" placeholder="Topic" value="{{ query.get('topic', '') }}"><br>
+        <input type="text" name="default_refill_feature_id" placeholder="Topic" value="{{ query.get('mqtt_feature_id', '') }}"><br> -->
         {% endif %}
         <select name="refill_topic_id" size="10"> 
           {% for row in features %} 
-            <option value="{{ row.mqtt_feature_id }}" {% if row.mqtt_feature_id|string == query.get('default_refill_feature_id',"")|string %}selected{% endif %}> 
+            <option value="{{ row.mqtt_feature_id }}" 
+            {% if row.mqtt_feature_id|string == query.get('mqtt_feature_id',"")|string %}selected
+            {% endif %}> 
               "{{ row.friendly_name }}"&nbsp; {{ row.topic }}&nbsp;[{{ row.true_value }}/{{ row.false_value }}] 
             </option> 
           {% endfor %} 
         </select>
         <br>
         <label>on or off?</label>
-        <input type="radio" id="notify-on" name="on_or_off" value="on" checked>
+        <input type="radio" id="notify-on" name="on_or_off" value="on"
+        {% if query.get('matching_payload')|string == query.get('true_value',"")|string %}checked
+        {% endif %}>
         <label for="notify-on">On</label>
-        <input type="radio" id="notify-off" name="on_or_off" value="off">
+        <input type="radio" id="notify-off" name="on_or_off" value="off"
+        {% if query.get('matching_payload')|string == query.get('false_value',"")|string %}checked
+        {% endif %}>
         <label for="notify-off">Off</label>
         <br>
         <label>Send emails only when payload changes?</label>
-        <input type="radio" id="only_on_change_of_payload-on" name="only_on_change_of_payload" value="1">
+        <input type="radio" id="only_on_change_of_payload-on" name="only_on_change_of_payload" value="1"
+        {% if query.get('only_on_change_of_payload')|string == '1' %}checked
+        {% endif %}>
         <label for="notify-on">Only on change</label>
-        <input type="radio" id="only_on_change_of_payload-off" name="only_on_change_of_payload" value="0" checked>
+        <input type="radio" id="only_on_change_of_payload-off" name="only_on_change_of_payload" value="0"
+        {% if query.get('only_on_change_of_payload')|string == '0' %}checked
+        {% endif %}>
         <label for="only_on_change_of_payload-off">All messages</label>
         <br>
-        <input type="text" name="subject" placeholder="Email Subject" value="{{ query.get('refill_subj', '') }}" style="width: 100%;">
+        <input type="text" name="subject" placeholder="Email Subject" value="{{ query.get('subject', '') }}" style="width: 100%;">
         <br><br>
-        <textarea name="body" placeholder="Email Body" style="width: 100%; height: 60px;">{{ query.get('refill_body', '') }}</textarea>
+        <textarea name="body" placeholder="Email Body" style="width: 100%; height: 60px;">{{ query.get('body', '') }}</textarea>
         <br><br>
-        <button type="submit"  type="submit" name = "state" value = "save">Save Event</button>
+        <button type="submit" name = "state" value = "save">Save Event</button>
 
 
         <table>

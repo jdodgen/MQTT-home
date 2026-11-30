@@ -20,11 +20,25 @@ message = ""
 # --- EVENT HANDLERS ---
 #
 @aiohttp_jinja2.template('events.html')
-async def handle_list_events(request):
+async def main_page(request):
     form = await request.post()
     deleted_row = {}
     message = ""
-    #message = request.query.get("msg", "")
+    state = form.get("state", "")
+    if (state == "restart"):
+        print("restarting daemon")
+        try:
+            message = restart_service.restart("alertaway-send_emails_daemon")
+            print(message)
+        except Exception as e:
+            message = e
+    elif (state == "save"):
+        message = await handle_add_event(request)
+        message = "Do not forget to restart Daemon"
+    elif (state == "delete_edit"):
+        deleted_row = await handle_delete_event(request)
+        print(f"row {deleted_row}")
+        message = "Do not forget to restart Daemon"
     async with config.db_connect() as db:
         async with db.execute("""SELECT event_id,
             mqtt_feature.mqtt_feature_id as mqtt_feature_id,
@@ -42,24 +56,14 @@ async def handle_list_events(request):
             WHERE access = 'pub' 
             and true_value NOT like '%number%'""") as cursor:
             feature_rows = await cursor.fetchall()
-        state = form.get("state", "")
-        if (state == "restart"):
-            print("restarting daemon")
-            message = restart_service.restart("alertaway-send_emails_daemon")
-            print(result)
-        elif (state == "save"):
-            message = handle_add_event(request)
-            message = "Do not forget to restart Daemon"
-        elif (state == "delete_edit"):
-            deleted_row = handle_delete_event(request)
-            message = "Do not forget to restart Daemon"
-        return {
-            'events': event_rows,
-            "features": feature_rows,
-            'query': deleted_row,
-            "nav_section": config.nav_section(raw=True),
-            "msg": message,
-            }
+        
+    return {
+        'events': event_rows,
+        "features": feature_rows,
+        'query': deleted_row,
+        "nav_section": config.nav_section(raw=True),
+        "msg": message,
+        }
 
 async def handle_add_event(request):
     data = await request.post()
@@ -73,9 +77,11 @@ async def handle_add_event(request):
         async with db.execute("SELECT * FROM mqtt_feature WHERE mqtt_feature_id = ?", (selected_feature,)) as cursor:
             mqtt_feature = await cursor.fetchone()
         matching_payload = mqtt_feature['true_value']  if data["on_or_off"] == "on" else mqtt_feature['false_value']
-        events_name = data['events_name']
+        events_name = data.get("events_name", "").strip()
+        if not events_name:
+            # Field is missing, empty, or contains only whitespace
+            return "Event name is required"
         print("selected feature: >>", dict(mqtt_feature))
-       
         message = "Do not forget to restart Daemon"
         try:
             print("matching_payload:", matching_payload)
@@ -111,6 +117,8 @@ async def handle_delete_event(request):
             mqtt_feature.mqtt_feature_id as mqtt_feature_id,
             events_name,                 
             matching_payload,
+            true_value,
+            false_value,
             subject,                    
             body,
             mqtt_feature.topic as topic,
@@ -125,7 +133,7 @@ async def handle_delete_event(request):
 
     if row:
         # Redirect back with query params to pre-fill the form
-        return row
+        return dict(row)
         # return web.HTTPFound(
             # f"/events?refill_name={row['events_name']}&refill_topic={row['topic']}&refill_payload={row['matching_payload']}"
             # f"&refill_subj={row['subject']}&refill_body={row['body']}&default_refill_feature_id={row['mqtt_feature_id']}"
@@ -234,12 +242,13 @@ aiohttp_jinja2.setup(app, loader=jinja2.FileSystemLoader('./templates'))
 app.router.add_static('/static/', path='static', name='static')
 # 3. Define your routes (Tells 'app' which URL runs which function)
 app.add_routes([
-    web.get('/',          handle_list_events),
-    # web.get('/events',          handle_list_events),
+    web.get('/',          main_page),
+    web.post('/',         main_page),
+    # web.get('/events',          main_page),
     # web.post('/events/add',     handle_add_event),
     # web.post('/events/delete',  handle_delete_event),
     #web.post('/test-http',      handle_test_http)
-    web.get('/manage',          handle_manage_view),
+    web.post('/manage',          handle_manage_view),
     # web.post('/update-links',   handle_update_links),
     # web.post('/run-event',      handle_run_event),
     # web.post("/events/restart", restart_daemon)
