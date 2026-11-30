@@ -21,7 +21,8 @@ message = ""
 #
 @aiohttp_jinja2.template('events.html')
 async def handle_list_events(request):
-    message = request.query.get("msg", "")
+    form = await request.post()
+    #message = request.query.get("msg", "")
     async with config.db_connect() as db:
         async with db.execute("""SELECT event_id,
             mqtt_feature.mqtt_feature_id as mqtt_feature_id,
