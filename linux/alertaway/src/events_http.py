@@ -9,6 +9,7 @@ from aiohttp import web
 import aiohttp_jinja2
 import jinja2
 import aiosqlite
+from yarl import URL
 import http_common as config
 import restart_service
 
@@ -38,10 +39,21 @@ async def handle_list_events(request):
             WHERE access = 'pub' 
             and true_value NOT like '%number%'""") as cursor:
             feature_rows = await cursor.fetchall()
+        state = form.get("state", "")
+        if (state == "restart"):
+            print("restarting daemon")
+            message = restart_service.restart("alertaway-send_emails_daemon")
+            print(result)
+        elif (state == "save"):
+            message = handle_add_event(request)
+            message = "Do not forget to restart Daemon"
+        elif (state == "delete_edit"):
+            deleted_row = handle_delete_event(request)
+            message = "Do not forget to restart Daemon"
         return {
             'events': event_rows,
             "features": feature_rows,
-            'query': request.query,
+            'query': deleted_row,
             "nav_section": config.nav_section(raw=True),
             "msg": message,
             }
@@ -61,7 +73,7 @@ async def handle_add_event(request):
         events_name = data['events_name']
         print("selected feature: >>", dict(mqtt_feature))
        
-            
+        message = "Do not forget to restart Daemon"
         try:
             print("matching_payload:", matching_payload)
             print("events_name:", events_name)
@@ -77,11 +89,12 @@ async def handle_add_event(request):
                  data['only_on_change_of_payload']), 
             )
             await db.commit()
+            message = "Do not forget to restart Daemon"
         except aiosqlite.IntegrityError as e:
-            print("insert failed", e)
-            return web.Response(text=e)
+            message = f"insert failed {e}"
+    return message
     
-    raise web.HTTPFound('/events')
+    #raise web.HTTPFound('/events')
 
 async def handle_delete_event(request):
     data = await request.post()
@@ -109,11 +122,13 @@ async def handle_delete_event(request):
 
     if row:
         # Redirect back with query params to pre-fill the form
-        return web.HTTPFound(
-            f"/events?refill_name={row['events_name']}&refill_topic={row['topic']}&refill_payload={row['matching_payload']}"
-            f"&refill_subj={row['subject']}&refill_body={row['body']}&default_refill_feature_id={row['mqtt_feature_id']}"
-        )
-    return web.HTTPFound('/events')
+        return row
+        # return web.HTTPFound(
+            # f"/events?refill_name={row['events_name']}&refill_topic={row['topic']}&refill_payload={row['matching_payload']}"
+            # f"&refill_subj={row['subject']}&refill_body={row['body']}&default_refill_feature_id={row['mqtt_feature_id']}"
+        # )
+    #return web.HTTPFound('/events')
+    return {}
 
 # async def handle_test_http(request):
     # """Triggers an external HTTP request from the server side"""
@@ -199,7 +214,7 @@ async def handle_update_links(request):
     raise web.HTTPFound('/')
 
 
-from yarl import URL
+
 async def restart_daemon(request):
   print("restarting daemon")
   result = restart_service.restart("alertaway-send_emails_daemon")
@@ -217,14 +232,14 @@ app.router.add_static('/static/', path='static', name='static')
 # 3. Define your routes (Tells 'app' which URL runs which function)
 app.add_routes([
     web.get('/',          handle_list_events),
-    web.get('/events',          handle_list_events),
-    web.post('/events/add',     handle_add_event),
-    web.post('/events/delete',  handle_delete_event),
+    # web.get('/events',          handle_list_events),
+    # web.post('/events/add',     handle_add_event),
+    # web.post('/events/delete',  handle_delete_event),
     #web.post('/test-http',      handle_test_http)
     web.get('/manage',          handle_manage_view),
-    web.post('/update-links',   handle_update_links),
-    web.post('/run-event',      handle_run_event),
-    web.post("/events/restart", restart_daemon)
+    # web.post('/update-links',   handle_update_links),
+    # web.post('/run-event',      handle_run_event),
+    # web.post("/events/restart", restart_daemon)
 ])
 
 # 4. Start the server

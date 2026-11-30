@@ -2,11 +2,9 @@
 {% block title %}Events{% endblock %}
 {% block content %}  <!-- put body here without <body> -->
     <h2>Add / Edit Event</h2>
-    <form action="/events/restart" method="post">
-        <button type="submit" style="background: #28a745; color: white; border: none; padding: 10px 20px; cursor: pointer;">Restart email Daemon</button><br>
+    <form action="/" method="post">
+        <button type="submit"  type="submit" name = "state" value = "restart">Restart email Daemon</button><br>
         <font color="red">{{ msg }}</font><br>&nbsp<br>
-    </form>
-    <form action="/events/add" method="post">
         <input type="text" name="events_name" placeholder="Event Name" value="{{ query.get('refill_name', '') }}" required><br>
         {% if query.get('refill_topic', None) %} 
         <input type="text" name="mqtt_topic" placeholder="Topic" value="{{ query.get('refill_topic', '') }}"><br>
@@ -36,7 +34,7 @@
         <br><br>
         <textarea name="body" placeholder="Email Body" style="width: 100%; height: 60px;">{{ query.get('refill_body', '') }}</textarea>
         <br><br>
-        <button type="submit" style="background: #28a745; color: white; border: none; padding: 10px 20px; cursor: pointer;">Save Event</button>
+        <button type="submit"  type="submit" name = "state" value = "save">Save Event</button>
     </form>
 
 <table>
@@ -51,9 +49,10 @@
             <form action="/events/delete" method="post" style="display:inline;">
                 <input type="hidden" name="event_id" value="{{  data['event_id']  }}">
                 <input type="hidden" name="events_name" value="{{  data['events_name']  }}">
-                <button type="submit">Delete & Edit</button>
+                <button type="submit" name = "state" value = "delete_edit">Delete & Edit</button>
             </form>
-            <a href="/manage?event_id={{ data['event_id'] }}&events_name={{ data['events_name'] }}"><button>Link cameras & emails</button></a>
+            <a href="/manage?event_id={{ data['event_id'] }}&events_name={{ data['events_name'] }}">
+				<button>Link cameras & emails</button></a>
         </td>
     </tr>
     {% endfor %}
