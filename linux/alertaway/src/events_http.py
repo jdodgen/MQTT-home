@@ -102,7 +102,7 @@ async def handle_add_event(request):
 async def handle_delete_event(request):
     data = await request.post()
     event_id = data.get('event_id')
-
+    print(f"deleteing: {event_id}")
     async with config.db_connect(row_factory = False) as db:
         db.row_factory = aiosqlite.Row
         # Fetch data to refill before it's gone
