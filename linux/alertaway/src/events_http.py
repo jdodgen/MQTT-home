@@ -22,6 +22,7 @@ message = ""
 @aiohttp_jinja2.template('events.html')
 async def handle_list_events(request):
     form = await request.post()
+    deleted_row = {}
     #message = request.query.get("msg", "")
     async with config.db_connect() as db:
         async with db.execute("""SELECT event_id,
