@@ -1,11 +1,14 @@
 # MIT licence copyright 2026 jim dodgen
 # common thing used by the alertaway tools
 #
-VERSION = "2.0"
+VERSION = "2.1"
 import os
 import uuid
 import socket
 import sqlite3
+import asyncio
+import aiosqlite
+from contextlib import asynccontextmanager, contextmanager
 
 # production ports
 # DB_NAME = "devices.db"
@@ -36,8 +39,6 @@ Z2M_PORT = 8080 # default
 # HTTP_MAIN_PORT = 8080
 
 DB_NAME = "devices.db"
-# end testing ports
-
 DB_TIMEOUT = 120 
 BASE_FAXMO_PORT = 56000
 MQTT_KEEPALIVE = 120
@@ -87,18 +88,18 @@ def get_db_config():
         print(f"Database error: {e}")
         return None
         
-def mosquitto_configuration():
-    return """listener 1883
-allow_anonymous true
-"""
-    cfg = get_db_config()
+# def mosquitto_configuration():
+    # return """listener 1883
+# allow_anonymous true
+# """
+    # cfg = get_db_config()
     
-    return  f"""# created by mosquitto_manager.py
-# text in http_common.py listener from db
-log_dest none
-listener {cfg["broker_mqtt_port"]} 0.0.0.0
-allow_anonymous true
-"""
+    # return  f"""# created by mosquitto_manager.py
+# # text in http_common.py listener from db
+# log_dest none
+# listener {cfg["broker_mqtt_port"]} 0.0.0.0
+# allow_anonymous true
+# """
 
 ## print(mosquitto_configuration())
 
@@ -110,11 +111,11 @@ def nav_section(raw=False):
         <a href="http://{ my_ip }:{ HTTP_MAIN_PORT }">MQTT/IP Devices</a>
         <a href="http://{ my_ip }:{ HTTP_MAIN_PORT }/zigbee2mqtt">zigbee2mqtt</a>
         <a href="http://{ my_ip }:{ VOICE_PORT }">Voice</a>
-        <a href="http://{ my_ip }:{ EVENTS_PORT }">Events</a>
         <a href="http://{ my_ip }:{ TRIGGERS_PORT }">Triggers</a>
         <a href="http://{ my_ip }:{ TIMERS_PORT }">Timers</a>
-        <a href="http://{ my_ip }:{ CAM_PORT }">Cameras</a>
-        <a href="http://{ my_ip }:{ EMAIL_PORT }">Emails</a>
+        <a href="http://{ my_ip }:{ EVENTS_PORT }">Email Events</a>
+        <a href="http://{ my_ip }:{ EMAIL_PORT }">Email Addrs</a>
+         <a href="http://{ my_ip }:{ CAM_PORT }">Cameras</a>
         <a href="http://{ my_ip }:{ CONFIG_PORT }">Configuration</a>
     </nav>
     '''
@@ -138,42 +139,27 @@ def get_ip():
 #    cfg = get_db_config()
 #    return cfg["broker_mqtt_port"]
 
-import asyncio
-import aiosqlite
-from contextlib import asynccontextmanager, contextmanager
+
 
 @asynccontextmanager
 async def db_connect(row_factory=True):
     db = await aiosqlite.connect(DB_NAME)
-    
-    # 1. The 'try' block must start here to pair with the 'finally' block
     try:
         if row_factory:
             db.row_factory = aiosqlite.Row
-        
         await db.execute("PRAGMA foreign_keys = ON;")
-        
-        # 2. Hand control to the 'async with' block
         yield db
-        
     finally:
-        # 3. This block will now execute perfectly when exiting
         await db.close()
         
 @contextmanager
 def db_connect_sync(row_factory=True):
     db = sqlite3.connect(DB_NAME)
-    
-    # 1. The 'try' block must start here to pair with the 'finally' block
     try:
         if row_factory:
             db.row_factory = sqlite3.Row
-        
         db.execute("PRAGMA foreign_keys = ON;")
-        
-        # 2. Hand control to the 'async with' block
-        yield db
-        
+        yield db  
     finally:
         # 3. This block will now execute perfectly when exiting
         db.close()
