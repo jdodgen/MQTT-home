@@ -115,7 +115,7 @@ def nav_section(raw=False):
         <a href="http://{ my_ip }:{ TIMERS_PORT }">Timers</a>
         <a href="http://{ my_ip }:{ EVENTS_PORT }">Email Events</a>
         <a href="http://{ my_ip }:{ EMAIL_PORT }">Email Addrs</a>
-         <a href="http://{ my_ip }:{ CAM_PORT }">Cameras</a>
+        <a href="http://{ my_ip }:{ CAM_PORT }">Cameras</a>
         <a href="http://{ my_ip }:{ CONFIG_PORT }">Configuration</a>
     </nav>
     '''

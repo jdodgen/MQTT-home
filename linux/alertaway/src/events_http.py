@@ -203,6 +203,7 @@ async def handle_manage_view(request):
         'linked_emails':    linked_emails,
         "nav_section": config.nav_section(raw=True)
     }
+    
 async def handle_update_links(request):
     data = await request.post()
     events_name = data.get('events_name')
@@ -226,21 +227,21 @@ async def handle_update_links(request):
 
 
 
-async def restart_daemon(request):
-  print("restarting daemon")
-  result = restart_service.restart("alertaway-send_emails_daemon")
-  print(result)
-  url = URL("/events").with_query(msg=str(result))
-  return web.HTTPFound(url)
+# async def restart_daemon(request):
+  # print("restarting daemon")
+  # result = restart_service.restart("alertaway-send_emails_daemon")
+  # print(result)
+  # url = URL("/events").with_query(msg=str(result))
+  # return web.HTTPFound(url)
     
 # here we go !
 # Store the IP once when the app starts
 app = web.Application()
 message = ''
-# 2. Setup Jinja2 (Tells 'app' where your HTML files are)
+# Setup Jinja2 (Tells 'app' where your HTML files are)
 aiohttp_jinja2.setup(app, loader=jinja2.FileSystemLoader('./templates'))
 app.router.add_static('/static/', path='static', name='static')
-# 3. Define your routes (Tells 'app' which URL runs which function)
+# Define your routes (Tells 'app' which URL runs which function)
 app.add_routes([
     web.get('/',          main_page),
     web.post('/',         main_page),
@@ -249,7 +250,7 @@ app.add_routes([
     # web.post('/events/delete',  handle_delete_event),
     #web.post('/test-http',      handle_test_http)
     web.post('/manage',          handle_manage_view),
-    # web.post('/update-links',   handle_update_links),
+    web.post('/update-links',   handle_update_links),
     # web.post('/run-event',      handle_run_event),
     # web.post("/events/restart", restart_daemon)
 ])
