@@ -48,8 +48,11 @@ class database:
             self.initialize()
 
     def __del__(self):
-        self.con.commit()
-        self.con.close()
+        try:
+            self.con.commit()
+            self.con.close()
+        except:
+            pass
 
     def close(self):
         self.con.commit()
