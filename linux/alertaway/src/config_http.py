@@ -5,6 +5,7 @@ import jinja2
 import aiosqlite
 import http_common as config
 import restart_service
+restart_needed = False
 
 msg = []
 async def get_config(db_path):
@@ -19,6 +20,8 @@ async def get_config(db_path):
         return row
 
 async def update_config(db_path, data):
+    global restart_needed
+    restart_needed = True
     # 'async with' ensures the connection is closed even if an error occurs
     print(f"update_config: {data}")
     async with aiosqlite.connect(db_path) as db:
@@ -83,6 +86,8 @@ async def update_config(db_path, data):
 async def handle_index(request):
     global msg
     config_row = await get_config(request.app['db_path'])
+    if restart_needed == True:
+        msg.append("Do not forget to restart Daemons")
     stuff = {"config": config_row, 
             "nav_section": config.nav_section(raw=True), 
             "config_msg": msg}
@@ -91,6 +96,7 @@ async def handle_index(request):
     
 @aiohttp_jinja2.template("config.html")
 async def handle_update(request):
+    global restart_needed
     global msg
     # Retrieve form data from POST
     data = await request.post()
@@ -99,11 +105,15 @@ async def handle_update(request):
     if action == 'update':
         msg.append(await update_config(request.app['db_path'], data))
         print (f"update_config returned {msg}")
+        restart_needed = True
     elif action == 'restart':
        msg = restart()
        print (f"restart returned {msg}")
+       restart_needed = False
     elif action == "mosquitto":
         msg.append(restart_service.restart("mosquitto"))
+    #if restart_needed == True:
+        #msg.append("Do not forget to restart Daemons")
     return web.HTTPFound('/')
     
 def restart():
