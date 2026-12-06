@@ -16,11 +16,14 @@ import restart_service
 DB_NAME =   config.DB_NAME
 OUR_PORT =  config.EVENTS_PORT
 message = ""
+restart_needed = False
+
 #
 # --- EVENT HANDLERS ---
 #
 @aiohttp_jinja2.template('events.html')
 async def main_page(request):
+    global restart_needed
     form = await request.post()
     deleted_row = {}
     message = ""
@@ -32,13 +35,15 @@ async def main_page(request):
             print(message)
         except Exception as e:
             message = e
+        restart_needed = False
     elif (state == "save"):
         message = await handle_add_event(request)
-        message = "Do not forget to restart Daemon"
+        if message == None:
+            restart_needed = True
     elif (state == "delete_edit"):
         deleted_row = await handle_delete_event(request)
         print(f"row {deleted_row}")
-        message = "Do not forget to restart Daemon"
+        restart_needed = True
     async with config.db_connect() as db:
         async with db.execute("""SELECT event_id,
             mqtt_feature.mqtt_feature_id as mqtt_feature_id,
@@ -56,7 +61,8 @@ async def main_page(request):
             WHERE access = 'pub' 
             and true_value NOT like '%number%'""") as cursor:
             feature_rows = await cursor.fetchall()
-        
+    if restart_needed == True:
+        message = "Do not forget to restart Daemon"
     return {
         'events': event_rows,
         "features": feature_rows,
@@ -71,18 +77,21 @@ async def handle_add_event(request):
     # Convert 'true'/'false' strings from form to integers for SQLite
     #on_change = 1 if data.get('only_on_change_of_payload') == 'true' else 0
     print(f'refill_topic_id: {data.get("refill_topic_id")}')
-    selected_feature = int(data.get("refill_topic_id"))
+    try:
+        selected_feature = int(data.get("refill_topic_id"))
+    except Exception as e:
+        return "No feature selected"
 
     async with config.db_connect() as db:
         async with db.execute("SELECT * FROM mqtt_feature WHERE mqtt_feature_id = ?", (selected_feature,)) as cursor:
             mqtt_feature = await cursor.fetchone()
-        matching_payload = mqtt_feature['true_value']  if data["on_or_off"] == "on" else mqtt_feature['false_value']
+        matching_payload = mqtt_feature['true_value']  if data.get("on_or_off","on") == "on" else mqtt_feature['false_value']
         events_name = data.get("events_name", "").strip()
         if not events_name:
             # Field is missing, empty, or contains only whitespace
             return "Event name is required"
         print("selected feature: >>", dict(mqtt_feature))
-        message = "Do not forget to restart Daemon"
+        message = None
         try:
             print("matching_payload:", matching_payload)
             print("events_name:", events_name)
@@ -93,12 +102,11 @@ async def handle_add_event(request):
                 (selected_feature,
                  events_name, 
                  matching_payload,
-                 data['subject'], 
-                 data['body'],
-                 data['only_on_change_of_payload']), 
+                 data.get('subject', "no subject"), 
+                 data.get('body',""),
+                 data.get('only_on_change_of_payload',"0"),) 
             )
             await db.commit()
-            message = "Do not forget to restart Daemon"
         except aiosqlite.IntegrityError as e:
             message = f"insert failed {e}"
     return message
@@ -178,10 +186,11 @@ async def handle_run_event(request):
 
 @aiohttp_jinja2.template('manage_event.html')
 async def handle_manage_view(request):
+    global restart_needed
     event_id    = request.query.get('event_id') # from events.html
     events_name = request.query.get('events_name') # from events.html
-    print("events_name", events_name)
-    print("event_id", event_id)
+    print("manage_event events_name", events_name)
+    print("manage_event event_id", event_id)
     async with config.db_connect(row_factory = False) as db:
         # 1. Get all available options
         async with db.execute("SELECT camera_name FROM cameras") as c:
@@ -193,7 +202,7 @@ async def handle_manage_view(request):
             linked_cameras = [r[0] for r in await c.fetchall()]
         async with db.execute("SELECT emailaddr_name FROM emailaddr_in_events WHERE event_id=?", (event_id,)) as e:
             linked_emails = [r[0] for r in await e.fetchall()]
-
+    restart_needed = True
     return {
         'events_name':      events_name,
         'event_id':         event_id,
@@ -250,6 +259,7 @@ app.add_routes([
     # web.post('/events/delete',  handle_delete_event),
     #web.post('/test-http',      handle_test_http)
     web.post('/manage',          handle_manage_view),
+    web.get('/manage',          handle_manage_view),
     web.post('/update-links',   handle_update_links),
     # web.post('/run-event',      handle_run_event),
     # web.post("/events/restart", restart_daemon)
