@@ -17,6 +17,7 @@ DB_NAME =   config.DB_NAME
 OUR_PORT =  config.TIMERS_PORT
 NAV =       config.nav_section() # static
 MY_IP = config.get_ip()
+restart_needed = False
 
 watch_dog_queue = None
 xprint = print # copy print
@@ -41,6 +42,7 @@ def print(*args, **kwargs): # replace print
 
 # --- THE MAIN HANDLER ---
 async def timer_manager(request):
+    global restart_needed
     watch_dog_queue
     db = database.database(row_factory=True) 
     result = ""
@@ -62,6 +64,7 @@ async def timer_manager(request):
         print("state [%s]" % (state,))
         # Logic for "Set timer"
         if state == "Create timer":
+            restart_needed = True
             mqtt_feature_id = form.get("mqtt_feature_id")
             # print(f"create timer mqtt_feature_id {mqtt_feature_id}")
             days_list = form.getall("TIMED:days", [])
@@ -110,20 +113,23 @@ async def timer_manager(request):
                     form.get("TIMED:state")
                 ))
                 db.con.commit()
-                result = " Don't forget to restart timer process"
+                #result = " Don't forget to restart timer process"
             else:
                 result = "ERROR:  no device checked or no days checked"
         # Logic for "Remove Timer"
         elif "Remove Timer:" in state:
+            restart_needed = True
             match = re.search(r'Remove Timer:(\d+)', state)
             if match:
                 target_id = match.group(1)
                 
                 db.con.execute("DELETE FROM timers WHERE rowid = ?", (target_id,))
                 db.con.commit()
-                result = " Don't forget to restart timer process"
-        elif state == "Restart Timer Process":
+                #result = " Don't forget to restart timer process"
+        elif state == "Restart Timer Daemon":
+            restart_needed = False
             result = restart_service.restart("alertaway-timers-daemon")
+            print(result)
            #  watch_dog_queue.put(["restarttimertask", "restart"])
 
     # 2. Fetch Data for the UI (Always happens for GET and after POST)
@@ -135,7 +141,8 @@ async def timer_manager(request):
     # cursor = db.execute("SELECT rowid, * FROM timed_events")
     context['timed_alerts'] = db.get_all_timers() #cursor.fetchall()
     context["IPaddr"] = MY_IP
-    context["timer_msg"] = result
+    context["timer_msg"] = result if restart_needed == False else "Do not forget to restart Daemon"
+    
     context["nav_section"] = config.nav_section(raw=True)
     db.close()
     return aiohttp_jinja2.render_template('timers.html', request, context)
