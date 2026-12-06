@@ -10,6 +10,6 @@ def restart(service_name):
         # Calls: sudo systemctl restart your_service.service
         subprocess.run(['/usr/bin/sudo', '/usr/bin/systemctl', 'restart', service_name], check=True)
         result = f"{service_name} restarted "
-    except subprocess.CalledProcessError as e:
+    except Exception as e:
         result = f"Error restarting service: [{service_name}] {e}"
     return result
