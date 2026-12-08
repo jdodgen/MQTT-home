@@ -24,7 +24,7 @@ def time_now():
 def seconds_to_hours_str(total_seconds):
     hours, remainder = divmod(int(total_seconds), 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours}:{minutes}"
+    return f"{hours.2f}:{minutes.2f}"
     
 print(f"current time at start {time_now()}")
 
@@ -109,7 +109,7 @@ async def wait_and_send(target_seconds, topic, payload, cfg):
             try:
                 await asyncio.sleep(seconds) 
                 local = datetime.datetime.now().astimezone()
-                print(f"wait_and_send:  waking: time now[{time_now()}] scheduled [{seconds_to_hours_str(target_seconds)}] [{topic}][{payload}]")
+                print(f"wait_and_send:waking: now[{time_now()}] sched[{seconds_to_hours_str(target_seconds)}][{topic}][{payload}]")
                
             except asyncio.CancelledError:
                 print(f"wait_and_send: Task for [{topic}] cancelled because day changed.")
