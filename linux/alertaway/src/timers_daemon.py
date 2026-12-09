@@ -24,7 +24,7 @@ def time_now():
 def seconds_to_hours_str(total_seconds):
     hours, remainder = divmod(int(total_seconds), 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours.2f}:{minutes.2f}"
+    return f"{hours:02d}:{minutes:02d}"
     
 print(f"current time at start {time_now()}")
 
