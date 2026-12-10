@@ -1,16 +1,13 @@
 # MIT licence, copyright 2025,2026 Jim Dodgen
 VERSION = 0.4
-TESTING_NO_BROKER = True
+TESTING_NO_BROKER = False
 
 import time
 import suntime
 import datetime
 from dateutil import tz
 import asyncio
-#from datetime import datetime, time, timezone
 from aiomqtt import Client
-# import multiprocessing
-# import message
 import http_common as config
 import timers_tools
 
@@ -83,25 +80,13 @@ def midnight_seconds_to_utc(seconds_from_midnight: int) -> datetime.datetime:
     ).replace(fold=0)
     return local_target.astimezone(datetime.timezone.utc)
 
-
-# async def wait_and_send(target_seconds: int, topic: str, payload, cfg: dict):
-  # target_utc = midnight_seconds_to_utc(target_seconds)
-  # delay = (target_utc - datetime.datetime.now(timezone.utc)).total_seconds()
-
-  # # If the target wall-clock time already passed today (e.g., process restarted mid-day), exit or handle immediately
-  # if delay <= 0:
-    # return
-
-  #await asyncio.sleep(delay)
-  # ... your existing MQTT publish logic using topic, payload, cfg ...
-
-async def wait_and_send(target_seconds, topic, payload, cfg):
+async def wait_and_send(target_seconds, topic, payload):
     try:
         print(f"wait_and_send: task starting: {time_now()}: [{topic}][{payload}]")
-        print(f"wait_and_send: task starting: target_seconds since midnight: {target_seconds:.0f} time {seconds_to_hours_str(target_seconds)}")
+        #print(f"wait_and_send: task starting: target_seconds since midnight: {target_seconds:.0f} time {seconds_to_hours_str(target_seconds)}")
         target_utc = midnight_seconds_to_utc(target_seconds)
         seconds = (target_utc - datetime.datetime.now(datetime.timezone.utc)).total_seconds()
-        print(f"wait_and_send: adjusted seconds [{topic}][{payload} wait time {seconds_to_hours_str(seconds)}]")
+        #print(f"wait_and_send: adjusted seconds [{topic}][{payload} wait time {seconds_to_hours_str(seconds)}]")
         if seconds <= 0:
             print(f"wait_and_send: late_startup, not sleeping, exiting [{topic}][{payload}]")
         else:
@@ -114,12 +99,12 @@ async def wait_and_send(target_seconds, topic, payload, cfg):
             except asyncio.CancelledError:
                 print(f"wait_and_send: Task for [{topic}] cancelled because day changed.")
                 raise
-            if TESTING_NO_BROKER:
+            if TESTING_NO_BROKER:   # set to true to not involve the localhost broker
                 return
             max_attempts = 6
             for attempt in range(1, max_attempts + 1):
                 try:
-                    async with Client(hostname=cfg["local_broker_ip"], port=cfg["local_broker_port"]) as client:
+                    async with Client(hostname=config.MQTT_LOCAL_IP, port=config.MQTT_LOCAL_PORT) as client:
                         await client.publish(topic, payload)
                         await asyncio.sleep(3)
                         await client.publish(topic, payload)
@@ -136,7 +121,7 @@ async def wait_and_send(target_seconds, topic, payload, cfg):
     except Exception as e:
             print(f"wait_and_send failed {e}")
 
-async def process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, current_day_tasks, cfg):
+async def process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, current_day_tasks):
     topic =         atime["topic"]
     true_value =    atime["true_value"]
     false_value =   atime["false_value"]
@@ -156,27 +141,23 @@ async def process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, curren
     start_seconds = calc_seconds(sunrize_seconds, sunset_seconds, lat_long, start_type, start_hour, start_minute, start_offset)
     stop_seconds = calc_seconds(sunrize_seconds, sunset_seconds, lat_long, stop_type,  stop_hour,  stop_minute,  stop_offset)
     print(f"process_timer: start {start_seconds:.1f} stop {stop_seconds:.1f}")
-    #if stop_seconds > start_seconds: # DST some times causes stop time to have passed after sunrise/or sunset
-    t1 = asyncio.create_task(wait_and_send(start_seconds, topic, start_value, cfg))
-    t2 = asyncio.create_task(wait_and_send(stop_seconds,  topic, stop_value, cfg))
+    t1 = asyncio.create_task(wait_and_send(start_seconds, topic, start_value))
+    t2 = asyncio.create_task(wait_and_send(stop_seconds,  topic, stop_value))
     current_day_tasks.extend([t1, t2])
-    await asyncio.sleep(2)
+    # await asyncio.sleep(2) #for testing
 
 async def start_timers(lat_long, times, current_day_tasks):
-    cfg = config.get_db_config()
     timetools = timers_tools.tools()
     (sunrize_seconds, sunset_seconds) = timetools.get_sunset_sunrise_since_midnight()
     for atime in times:
         print("start_timers starting:", atime["topic"])
-        await process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, current_day_tasks, cfg)
+        await process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, current_day_tasks)
 
 async def main():
     import database
     db = database.database(row_factory=True)
-    
-    # Container to hold current day's active scheduled sleep tasks
+    # current day's active scheduled sleep tasks
     current_day_tasks = []
-    
     # Initial startup for day one
     await start_timers(config.get_db_config()["lat_long"], db.get_timers_for_today(), current_day_tasks)
     while True:
@@ -189,14 +170,6 @@ async def main():
         timers_for_today = db.get_timers_for_today()
         # Load up fresh configs and spin up new clean tasks
         await start_timers(config.get_db_config()["lat_long"], timers_for_today, current_day_tasks)
-        # this is a hack to handle the time  change for DST if needed 2 hours after midnight
-        # await asyncio.sleep(TWO_HOURS_IN_SECONDS)
-        # for task in current_day_tasks:
-            # if not task.done():
-                # task.cancel()
-        # current_day_tasks.clear()
-        # await start_timers(config.get_db_config()["lat_long"], timers_for_today, current_day_tasks)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
