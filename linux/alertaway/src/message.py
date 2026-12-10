@@ -33,8 +33,8 @@ import http_common as config
 import time
 
 cfg = config.get_db_config()
-BROKER_IP   = cfg["local_broker_ip"]
-BROKER_PORT = cfg["local_broker_port"]
+BROKER_IP   = config.MQTT_LOCAL_IP
+BROKER_PORT = config.MQTT_LOCAL_PORT
 cfg = None
 #
 # conditional print

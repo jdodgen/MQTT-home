@@ -183,12 +183,12 @@ class AsyncSendEmailsDaemon:
 
     async def mqtt_loop(self, emailer_q):
         reconnect_delay = 1  # Start with a 1-second delay on disconnect
-        cfg = config.get_db_config()
+        #cfg = config.get_db_config()
         toggle_list = {"topic":  "payload",}
         while True:
             try:
-                print(f'broker {cfg["local_broker_ip"]} {cfg["local_broker_port"]}')
-                async with Client(hostname=cfg["local_broker_ip"], port=cfg["local_broker_port"]) as client:
+                print(f'broker {config.MQTT_LOCAL_IP} {config.MQTT_LOCAL_PORT}')
+                async with Client(hostname=config.MQTT_LOCAL_IP, port=config.MQTT_LOCAL_PORT) as client:
                     print("broker connected")
                     #await client.subscribe("#")
                     for topic in cse.TOPICS:

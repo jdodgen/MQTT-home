@@ -239,11 +239,11 @@ TOPICS = load_db_topics()
 if not TOPICS:
     print("Nothing to do, sleeping")
     signal.pause()  # nothing to do so sleep forever waiting on a systemd restart and something to do 
-BROKER = db_config["local_broker_ip"]
-OUR_PORT =  db_config["local_broker_port"]
-SSL = db_config["local_broker_ssl"]
-USER = db_config["local_broker_user"]
-PASSWORD = db_config["local_broker_password"]
+BROKER = config.MQTT_LOCAL_IP
+OUR_PORT =  config.MQTT_LOCAL_PORT
+SSL = config.MQTT_LOCAL_SSL
+USER = config.MQTT_LOCAL_USER
+PASSWORD = config.MQTT_LOCAL_PASSWORD
 GMAIL_PASSWORD = db_config["gmail_password"]
 GMAIL_USER = db_config["gmail_user"]
 PCN_TOPIC = db_config["publish"]

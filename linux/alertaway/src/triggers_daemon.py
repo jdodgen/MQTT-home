@@ -66,7 +66,7 @@ class AsyncTriggersDaemon:
 
     async def mqtt_loop(self):
         reconnect_delay = 1  # Start with a 1-second delay on disconnect
-        cfg = config.get_db_config()
+        #cfg = config.get_db_config()
         while True:
             try:
                 #print("Connecting to MQTT broker...")
@@ -82,7 +82,7 @@ class AsyncTriggersDaemon:
                     # # Connection successful, reset the backoff delay
                     # reconnect_delay = 1
                     # print("MQTT connection established and topics subscribed.")
-                async with Client(hostname=cfg["local_broker_ip"], port=cfg["local_broker_port"]) as client:
+                async with Client(hostname=config.MQTT_LOCAL_IP, port=config.MQTT_LOCAL_PORT) as client:
                     print("broker connected")
                     for sub_topic in self.triggers:
                         print(f"subscribing to: {sub_topic}")

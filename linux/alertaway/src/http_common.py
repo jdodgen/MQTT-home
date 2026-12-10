@@ -41,15 +41,22 @@ Z2M_PORT = 8080 # default
 DB_NAME = "devices.db"
 DB_TIMEOUT = 120 
 BASE_FAXMO_PORT = 56000
-MQTT_KEEPALIVE = 120
 
 PCN_INTERVAL = 30
-MOSQUITTO_FILE_PATH = "/etc/mosquitto/mosquitto.conf"
 ZIGBEE_REFRESH_SECONDS = 30
-MOSQUITTO_SLEEP_SECONDS = 1000 # change when checking for termination in future versions
 ZIGBEE2MQTT_BRIDGE_DEVICES = "zigbee2mqtt/bridge/devices"
 ZIGBEE2MQTT_BRIDGE_REQUEST_DEVICES = "zigbee2mqtt/bridge/request/devices"
+#
 MQTT_SERVICE_Q_TIMEOUT = 60*60*4   # seconds every four hours if it times out then zb/ip devices are refreshed and "home/MQTT_devices" is published
+MQTT_KEEPALIVE = 120
+MQTT_LOCAL_IP = "localhost"
+MQTT_LOCAL_PORT = "1883"
+MQTT_LOCAL_SSL = False
+MQTT_LOCAL_USER = ""
+MQTT_LOCAL_PASSWORD = ""
+MOSQUITTO_FILE_PATH = "/etc/mosquitto/mosquitto.conf"
+MOSQUITTO_SLEEP_SECONDS = 1000 # change when checking for termination in future versions
+#
 HOME_MQTT_DEVICES = "home/MQTTdevices/configuration"  # Normalized json of ALL devices.  home-broker "publish reatain"s this for other apps it has all the zb and ip devices unified
 #WATCH_DOG_QUEUE_TIMEOUT = 20
 WATCHDOG_TIMER = 10
@@ -58,7 +65,7 @@ FAUXMO_CONFIG_FILE_PATH = FAUXMO_DEFAULT_DIR+"/config.json"
 
 MQTTPLUGIN = "mqttplugin.py"
 FAUXMO_SLEEP_SECONDS = 240 # wake up every 4 minutes, Zzzzzz
-MOSQUITTO_FILE_PATH = "/etc/mosquitto/mosquitto.conf"
+
 HTTP_IMAGE_TIMEOUT = 10
 
 VERSON = "2.0"
