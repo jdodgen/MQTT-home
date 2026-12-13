@@ -881,21 +881,14 @@ CREATE TABLE IF NOT EXISTS config ( -- this is a singleton
     publish  TEXT DEFAULT "home/alertaway/power",
     -- zigbee_refresh_seconds INTEGER default 30,
     -- local broker mosquitto
-    local_broker_ip TEXT DEFAULT '192.168.0.134',  -- use this in production '127.0.0.1',
-    local_broker_port INTEGER default 1883,
-    local_broker_ssl   INTEGER DEFAULT FALSE,
-    local_broker_user  TEXT DEFAULT NULL,
-    local_broker_password TEXT DEFAULT NULL,
-    local_broker_sleep_seconds INTEGER default 1000,
-    local_broker_mqtt_keepalive INTEGER default 120,
-    -- cloud broker (optional)
     cloud_broker_ip TEXT  DEFAULT NULL,
-    cloud_broker_port INTEGER DEFAULT 1883,
-    cloud_broker_ssl  INTEGER DEFAULT FALSE,
+    cloud_broker_port INTEGER DEFAULT 8883,
+    cloud_broker_ssl  INTEGER DEFAULT TRUE,
     cloud_broker_user TEXT DEFAULT NULL,
     cloud_broker_password TEXT DEFAULT NULL,
     cloud_broker_sleep_seconds INTEGER default 1000,
     cloud_broker_mqtt_keepalive INTEGER default 120,
+    cloud_broker_forwards TEXT DEFAULT '[\"home/+/+/power\"]' CHECK (json_valid(cloud_broker_forwards))
     --- 
     gmail_password  TEXT DEFAULT NULL,
     gmail_user  TEXT DEFAULT NULL,
