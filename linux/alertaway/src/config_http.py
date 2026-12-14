@@ -5,7 +5,6 @@ import jinja2
 import aiosqlite
 import http_common as config
 import restart_service
-
 import json
 import os
 import re
@@ -28,6 +27,12 @@ async def get_config(db_path):
 async def update_config(db_path, data):
     global restart_needed
     restart_needed = True
+    submitted_text = data.get("cloud_broker_forwards", "")
+    topics = [line.strip() for line in submitted_text.splitlines() if line.strip()]
+    json_to_save = json.dumps(topics)
+
+# Pass json_to_save into your SQLite query for cloud_broker_forwards
+
     # 'async with' ensures the connection is closed even if an error occurs
     print(f"update_config: {data}")
     async with aiosqlite.connect(db_path) as db:
@@ -64,7 +69,8 @@ async def update_config(db_path, data):
                                 data['cloud_broker_password'],
                                 data['cloud_broker_sleep_seconds'],
                                 data['cloud_broker_mqtt_keepalive'],
-                                data['cloud_broker_forwards'],
+                                #data['cloud_broker_forwards'],
+                                json_to_save,
                                 #
                                 data['gmail_password'],
                                 data['gmail_user'],
@@ -77,14 +83,25 @@ async def update_config(db_path, data):
 @aiohttp_jinja2.template("config.html")
 async def handle_index(request):
     global msg
-    config_row = await get_config(request.app['db_path'])
+    config_row = dict(await get_config(request.app['db_path']))
+    raw_forwards = config_row.get("cloud_broker_forwards") or "[]"
+    try:
+        forwards_list = json.loads(raw_forwards)
+        config_row["cloud_broker_forwards"] = "\n".join(forwards_list) if isinstance(forwards_list, list) else ""
+    except (json.JSONDecodeError, TypeError):
+        config_row["cloud_broker_forwards"] = ""
+
     if restart_needed == True:
         msg.append("Do not forget to restart Daemons")
-    stuff = {"config": config_row, 
-            "nav_section": config.nav_section(raw=True), 
-            "config_msg": msg}
+
+    stuff = {
+        "config": config_row, 
+        "nav_section": config.nav_section(raw=True), 
+        "config_msg": msg
+    }
     msg = []
     return stuff
+
     
 @aiohttp_jinja2.template("config.html")
 async def handle_update(request):
@@ -132,7 +149,7 @@ async def init_app():
     return app
 
 #### mosquitto config tool   
-base_config = 
+base_config = \
 f'''
 # --- Local Broker Settings ---
 listener {config.MQTT_LOCAL_PORT} 0.0.0.0
@@ -145,6 +162,8 @@ log_dest file /var/log/mosquitto/mosquitto.log
 
 
 # --- Outbound SSL Bridge (must come last) ---
+bridge_config = \
+'''
 connection jed-bridge
 address jed.com:8883
 topic home/+/foobar out 1
@@ -158,7 +177,6 @@ bridge_tls_version tlsv1.2
 
 cleansession false
 remote_clientid alertaway-home-bridge
-
 '''
 
 CONF_PATH = "/etc/mosquitto/conf.d/cloud-bridge.conf"
@@ -177,7 +195,6 @@ def is_valid_mqtt_pattern(pattern: str) -> bool:
         if "+" in level and level != "+":
             return False
     return True
-
 
 async def get_bridge_topics(db: aiosqlite.Connection) -> list[str]:
     # Swap query if 'cloud_broker_forwards' is a row key in a settings table:

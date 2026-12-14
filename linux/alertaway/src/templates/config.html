@@ -10,49 +10,13 @@
         {% endfor %}
         </font>
         <button type="submit" name="action" value="update">Update Configuration</button> 
-        <button type="submit" name="action" value="restart">Restart some daemons</button>
-        <button type="submit" name="action" value="mosquitto">Restart mosquitto (very slow)</button>
+        <button type="submit" name="action" value="restart">Restart affected daemons</button>
+        <button type="submit" name="action" value="mosquitto">Reload mosquitto config</button>
 
         <hr>
-        <h3>Local Broker</h3>
-        <label>IP:</label>
-        <input type="text" maxlength=60 name="local_broker_ip" value="{{ config.local_broker_ip }}"><br>
-        <label>Port:</label>
-        <input 
-              type="text" 
-              name="local_broker_port" 
-              value="{{ config.local_broker_port }}" 
-              inputmode="numeric" 
-              pattern="[0-9]*" 
-              oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-            ><br>
-        <label>Use SSL:</label>
-        <input type="checkbox" name="local_broker_ssl" {{ 'checked' if config.local_broker_ssl else '' }}><br>
-        <label>User:</label>
-        <input type="text" name="local_broker_user" maxlength=30 value="{{ config.local_broker_user or '' }}"><br>
-        <label>Pass:</label>
-        <input type="text" name="local_broker_password" maxlength=30 value="{{ config.local_broker_password or '' }}"><br>
-        <label>Sleep Seconds:</label>
-        <input 
-              type="text" 
-              name="local_broker_sleep_seconds" 
-              value="{{ config.local_broker_sleep_seconds }}" 
-              inputmode="numeric" 
-              pattern="[0-9]*" 
-              oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-            ><br>
-        <label>Keepalive:</label>
-        <input 
-              type="text" 
-              name="local_broker_mqtt_keepalive" 
-              value="{{ config.local_broker_mqtt_keepalive }}" 
-              inputmode="numeric" 
-              pattern="[0-9]*" 
-              oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-            >
-            
+        <h3>Local Broker</h3>See http_common.py for settings
         <hr>
-        <h3>Cloud Broker TBD</h3>
+        <h3>Cloud Broker</h3>
         <label>IP:</label>
         <input type="text" maxlength=60 name="cloud_broker_ip" value="{{ config.cloud_broker_ip }}"><br>
         <label>Port:</label>
@@ -88,7 +52,14 @@
               pattern="[0-9]*" 
               oninput="this.value = this.value.replace(/[^0-9]/g, '')"
             >
-            
+            <br>
+        <div style="display: inline-flex; flex-direction: column; align-items: flex-start;">
+            <label for="cloud_broker_forwards">Forward topics:</label>
+            <textarea id="cloud_broker_forwards" name="cloud_broker_forwards" rows="5" cols="30">{{ config.cloud_broker_forwards }}</textarea>
+        </div><br>
+
+   
+        
         <hr>
         <h3>Latitude, longitude (from google maps)</h3>
         <label>Lat,Long:</label>
