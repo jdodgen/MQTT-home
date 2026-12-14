@@ -181,7 +181,6 @@ def get_uuid():
     uid = f"{mac_int:012X}"
     return uid
 
-#print(f"Your static Bridge ID: {bridge_id}")
 def patch_db():
     """Retrieves all configuration fields as a dictionary."""
     try:
@@ -189,19 +188,14 @@ def patch_db():
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("alter table config add cloud_broker_forwards TEXT DEFAULT '[\"home/+/+/power\"]' CHECK (json_valid(cloud_broker_forwards))")
-            row = cursor.fetchone()
-            # Convert the Row object into a standard dictionary
-            return dict(row) if row else None
-    except sqlite3.Error as e:
-        print(f"Database error: {e}")
-        return None    
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" in str(e).lower():
+            pass  # Column already exists; safe to ignore
+        else:
+            print(f"Database error: {e}")   
         
-try:
-    patch_db()  
-except Exception as e:
-    print(f"patch_db returned {e}") 
- 
-   
+patch_db()  
+
 if __name__ == "__main__":
     with db_connect_sync() as db:
         cursor = db.execute("SELECT * FROM events")
