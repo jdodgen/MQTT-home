@@ -54,7 +54,6 @@ async def update_config(db_path, data):
                     cloud_broker_ssl = ?,
                     cloud_broker_user = ?,
                     cloud_broker_password = ?,
-                    cloud_broker_sleep_seconds = ?,
                     cloud_broker_mqtt_keepalive = ?,
                     cloud_broker_forwards = ?,
                     --- 
@@ -73,7 +72,6 @@ async def update_config(db_path, data):
                                 data.get('cloud_broker_ssl', '0'),
                                 data['cloud_broker_user'],
                                 data['cloud_broker_password'],
-                                data['cloud_broker_sleep_seconds'],
                                 data['cloud_broker_mqtt_keepalive'],
                                 #data['cloud_broker_forwards'],
                                 json_to_save,
