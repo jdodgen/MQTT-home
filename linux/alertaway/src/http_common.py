@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import asyncio
 import aiosqlite
+import json
 from contextlib import asynccontextmanager, contextmanager
 
 # production ports
@@ -80,6 +81,23 @@ def ports():
     "timers_port": TIMERS_PORT,
     "http_main_port": HTTP_MAIN_PORT,
     }
+    
+async def get_config_async():
+    # 'async with' handles opening and automatically closing the connection
+    async with db_connect() as db:
+        # 'execute' is an async method; use 'async with' to handle the cursor
+        async with db.execute("SELECT * FROM config WHERE id = 0") as cursor:
+            # 'fetchone' is also a coroutine and must be awaited
+            row = dict(await cursor.fetchone())
+    raw_forwards = row.get("cloud_broker_forwards") or "[]"
+    try:
+        forwards_list = json.loads(raw_forwards)
+        row["cloud_broker_forwards"] = "\n".join(forwards_list) if isinstance(forwards_list, list) else ""
+    except (json.JSONDecodeError, TypeError):
+        row["cloud_broker_forwards"] = ""
+    return row
+
+
 
 def get_db_config():
     """Retrieves all configuration fields as a dictionary."""
@@ -90,6 +108,12 @@ def get_db_config():
             cursor.execute("SELECT * FROM config WHERE id = 0")
             row = cursor.fetchone()
             # Convert the Row object into a standard dictionary
+            raw_forwards = row.get("cloud_broker_forwards") or "[]"
+            try:
+                forwards_list = json.loads(raw_forwards)
+                row["cloud_broker_forwards"] = "\n".join(forwards_list) if isinstance(forwards_list, list) else ""
+            except (json.JSONDecodeError, TypeError):
+                row["cloud_broker_forwards"] = ""
             return dict(row) if row else None
     except sqlite3.Error as e:
         print(f"Database error: {e}")
@@ -147,8 +171,6 @@ def get_ip():
 #def get_broker_port():
 #    cfg = get_db_config()
 #    return cfg["broker_mqtt_port"]
-
-
 
 @asynccontextmanager
 async def db_connect(row_factory=True):
