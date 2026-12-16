@@ -886,7 +886,6 @@ CREATE TABLE IF NOT EXISTS config ( -- this is a singleton
     cloud_broker_ssl  INTEGER DEFAULT TRUE,
     cloud_broker_user TEXT DEFAULT NULL,
     cloud_broker_password TEXT DEFAULT NULL,
-    cloud_broker_sleep_seconds INTEGER default 1000,
     cloud_broker_mqtt_keepalive INTEGER default 120,
     cloud_broker_forwards TEXT DEFAULT '[\"home/+/+/power\"]' CHECK (json_valid(cloud_broker_forwards))
     --- 
