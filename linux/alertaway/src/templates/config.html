@@ -34,15 +34,6 @@
         <input type="text" name="cloud_broker_user" maxlength=30 value="{{ config.cloud_broker_user or '' }}"><br>
         <label>Pass:</label>
         <input type="text" name="cloud_broker_password" maxlength=30 value="{{ config.cloud_broker_password or '' }}"><br>
-        <label>Sleep Seconds:</label>
-        <input 
-              type="text" 
-              name="cloud_broker_sleep_seconds" 
-              value="{{ config.cloud_broker_sleep_seconds }}" 
-              inputmode="numeric" 
-              pattern="[0-9]*" 
-              oninput="this.value = this.value.replace(/[^0-9]/g, '')"
-            ><br>
         <label>Keepalive:</label>
         <input 
               type="text" 
