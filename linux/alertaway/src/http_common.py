@@ -10,6 +10,8 @@ import asyncio
 import aiosqlite
 import json
 from contextlib import asynccontextmanager, contextmanager
+import ipaddress
+import re
 
 # production ports
 # DB_NAME = "devices.db"
@@ -106,7 +108,7 @@ def get_db_config():
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM config WHERE id = 0")
-            row = cursor.fetchone()
+            row = dict(cursor.fetchone())
             # Convert the Row object into a standard dictionary
             raw_forwards = row.get("cloud_broker_forwards") or "[]"
             try:
@@ -119,22 +121,56 @@ def get_db_config():
         print(f"Database error: {e}")
         return None
         
+def is_valid_mqtt_topic(topic: str) -> bool:
+  if not topic or " " in topic or "\x00" in topic:
+    return False
+  levels = topic.split("/")
+  for i, level in enumerate(levels):
+    # '+' must be the only character in its level
+    if "+" in level and level != "+":
+      return False
+    # '#' must be the only character in its level AND the very last level
+    if "#" in level and (level != "#" or i != len(levels) - 1):
+      return False
+  return True
+  
 
-    
-# def mosquitto_configuration():
-    # return """listener 1883
-# allow_anonymous true
-# """
-    # cfg = get_db_config()
-    
-    # return  f"""# created by mosquitto_manager.py
-# # text in http_common.py listener from db
-# log_dest none
-# listener {cfg["broker_mqtt_port"]} 0.0.0.0
-# allow_anonymous true
-# """
 
-## print(mosquitto_configuration())
+import ipaddress
+import re
+
+# Requires either a single-label hostname (e.g., localhost)
+# OR a multi-label domain where the final TLD is not all digits
+HOSTNAME_RE = re.compile(
+    r"^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*$"
+)
+ALL_NUMERIC_TLD_RE = re.compile(r"\.[0-9]+$")
+
+
+def valid_host_syntax(host: str) -> bool:
+  if not host or not isinstance(host, str):
+    return False
+  host = host.strip()
+  try:
+    ipaddress.ip_address(host)
+    return True
+  except ValueError:
+    pass
+  if all(part.isdigit() for part in host.split(".")):
+    return False
+  if ALL_NUMERIC_TLD_RE.search(host):
+    return False
+  return bool(HOSTNAME_RE.match(host))
+
+def is_valid_port(port: str | int) -> bool:
+  if port is None or isinstance(port, bool):
+    return False
+  try:
+    port_num = int(str(port).strip())
+    return 1 <= port_num <= 65535
+  except ValueError:
+    return False
+
 
 def nav_section(raw=False):
     my_ip = get_ip()
@@ -219,11 +255,12 @@ def patch_db():
 patch_db()  
 
 if __name__ == "__main__":
-    with db_connect_sync() as db:
-        cursor = db.execute("SELECT * FROM events")
-        rows = cursor.fetchall()
-        events_list = [dict(row) for row in rows]
-        print(events_list)
+    print(valid_host_syntax("1.1.1.9999999"))
+    # with db_connect_sync() as db:
+        # cursor = db.execute("SELECT * FROM events")
+        # rows = cursor.fetchall()
+        # events_list = [dict(row) for row in rows]
+        # print(events_list)
         
     # print("get_ip: ", get_ip())  
     # print("get_uuid: ", get_uuid())  
