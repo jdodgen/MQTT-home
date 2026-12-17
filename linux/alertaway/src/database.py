@@ -7,7 +7,7 @@ import sqlite3
 # import logging
 import time
 from textwrap import wrap
-import http_common as const
+
 #
 # conditional print
 import os
@@ -18,20 +18,187 @@ def print(*args, **kwargs): # replace print
     xprint("["+my_name+"]", *args, **kwargs) # the copied real print
 #
 #
-'''        
-cursor.execute("SELECT * FROM users JOIN posts ON users.id = posts.user_id")
-row = cursor.fetchone()
+database_schema="""
+PRAGMA foreign_keys = OFF;
+DROP TABLE IF EXISTS mqtt_device;
+CREATE TABLE mqtt_device (
+    friendly_name TEXT PRIMARY KEY,
+    description TEXT,
+    source TEXT, -- "zigbee", "IP", "manual", etc.
+    date  INTEGER DEFAULT (unixepoch())
+);
 
-# Let's inspect the keys now:
-print(row.keys())  
-# Outputs: ['users.id', 'users.name', 'posts.id', 'posts.user_id', 'posts.title']
+DROP TABLE IF EXISTS mqtt_feature;
+CREATE TABLE mqtt_feature (
+    mqtt_feature_id INTEGER PRIMARY KEY,
+    friendly_name TEXT NOT NULL,
+    property TEXT,  -- state 
+    description TEXT,
+    type TEXT,  -- binary, numeric, etc
+    access TEXT,  -- device "pub"lishes this or "sub"scribes to this
+    topic TEXT NOT NULL,
+    true_value TEXT, -- also other values
+    false_value TEXT,
+    
+    -- Hidden fingerprint column that catches NULL duplicates
+    _fingerprint TEXT GENERATED ALWAYS AS (
+        friendly_name || '|' || 
+        COALESCE(property, '') || '|' || 
+        COALESCE(description, '') || '|' || 
+        COALESCE(type, '') || '|' || 
+        COALESCE(access, '') || '|' || 
+        topic || '|' || 
+        COALESCE(true_value, '') || '|' || 
+        COALESCE(false_value, '')
+    ) STORED UNIQUE,
+    
+    FOREIGN KEY (friendly_name) REFERENCES mqtt_device (friendly_name) ON DELETE CASCADE
+);
 
-# 3. ACCESS BOTH EXPEDITIOUSLY WITHOUT NAME COLLISIONS:
-print(row['users.id'])  # Outputs: 1
-print(row['posts.id'])  # Outputs: 99
-'''
+DROP TABLE IF EXISTS timers;
+CREATE TABLE timers (
+    timer_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mqtt_feature_id INTEGER NOT NULL,
+    --topic TEXT NOT NULL,
+    --true_value TEXT NOT NULL,  
+    --false_value TEXT,    
+    days TEXT,                    
+    start_type TEXT,              
+    start_hour INTEGER,           
+    start_minute INTEGER,         
+    start_offset INTEGER,         
+    stop_type TEXT,               
+    stop_hour INTEGER,            
+    stop_minute INTEGER,          
+    stop_offset INTEGER,          
+    time_to_stop TEXT,            
+    time_to_start TEXT,           
+    seconds_from_midnight INTEGER,
+    invert INTEGER DEFAULT 0,
+    state INTEGER DEFAULT 0,
+    FOREIGN KEY (mqtt_feature_id) 
+        REFERENCES mqtt_feature (mqtt_feature_id) 
+        ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS triggers;
+CREATE TABLE triggers (
+    sub_mqtt_feature_id INTEGER,
+    sub_payload TEXT NOT NULL, -- if it matches this true_value...
+    pub_mqtt_feature_id INTEGER,
+    pub_payload TEXT NOT NULL, -- ...with this true_value payload
+    PRIMARY KEY (sub_mqtt_feature_id, sub_payload, pub_mqtt_feature_id, pub_payload)
+    FOREIGN KEY (sub_mqtt_feature_id) 
+        REFERENCES mqtt_feature (mqtt_feature_id) 
+        ON DELETE CASCADE,
+    FOREIGN KEY (pub_mqtt_feature_id) 
+        REFERENCES mqtt_feature (mqtt_feature_id) 
+        ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS voice_device;
+CREATE TABLE voice_device ( -- was wemo (
+    id INTEGER PRIMARY KEY,
+    mqtt_feature_id INTEGER,  
+    voice_name TEXT UNIQUE, 
+    port INTEGER UNIQUE,   
+    -- friendly_name TEXT,          
+    -- property TEXT,
+    topic TEXT,
+    true_value,
+    handler,   -- "wemo" or "hue" 
+    qos INTEGER DEFAULT 0,
+    retain INTEGER DEFAULT 0,
+    FOREIGN KEY (mqtt_feature_id) 
+        REFERENCES mqtt_feature (mqtt_feature_id) 
+        ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS cameras;
+CREATE TABLE cameras (
+    camera_name TEXT PRIMARY KEY,
+    url TEXT NOT NULL,
+    user TEXT,
+    password TEXT,
+    rotate INTEGER DEFAULT 0
+);
+
+DROP TABLE IF EXISTS emailaddr;
+CREATE TABLE emailaddr (
+    emailaddr_name TEXT PRIMARY KEY, 
+    email_address TEXT NOT NULL      
+);
+
+DROP TABLE IF EXISTS events;
+CREATE TABLE events (
+    event_id INTEGER PRIMARY KEY,
+    mqtt_feature_id INTEGER, 
+    events_name TEXT,                 
+    -- mqtt_topic TEXT NOT NULL,   
+    -- true_value,              
+    matching_payload TEXT,
+    only_on_change_of_payload INTEGER DEFAULT 1, 
+    subject TEXT,                    
+    body TEXT,                    
+    -- UNIQUE (events_name, matching_payload),
+    UNIQUE (events_name), -- Required so junction tables can bind to event name alone
+    FOREIGN KEY (mqtt_feature_id) 
+        REFERENCES mqtt_feature (mqtt_feature_id) 
+        ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS cameras_in_events;
+CREATE TABLE cameras_in_events (
+    event_id INTEGER,
+    camera_name TEXT,
+    PRIMARY KEY (event_id, camera_name),
+    FOREIGN KEY (event_id) 
+        REFERENCES events (event_id) 
+        ON DELETE CASCADE,
+    FOREIGN KEY (camera_name) 
+        REFERENCES cameras (camera_name) 
+        ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS emailaddr_in_events;
+CREATE TABLE emailaddr_in_events (
+    event_id TEXT,
+    emailaddr_name TEXT,
+    PRIMARY KEY (event_id, emailaddr_name),
+    FOREIGN KEY (event_id) 
+        REFERENCES events (event_id) 
+        ON DELETE CASCADE,
+    FOREIGN KEY (emailaddr_name) 
+        REFERENCES emailaddr (emailaddr_name) 
+        ON DELETE CASCADE
+);
+
+drop table if exists config;
+CREATE TABLE IF NOT EXISTS config ( -- this is a singleton
+    id INTEGER PRIMARY KEY CHECK (id = 0),
+    alive_interval INTEGER DEFAULT 30,
+    publish  TEXT DEFAULT "home/alertaway/power",
+    -- zigbee_refresh_seconds INTEGER default 30,
+    -- local broker mosquitto
+    cloud_broker_ip TEXT DEFAULT NULL,
+    cloud_broker_port INTEGER DEFAULT 8883,
+    cloud_broker_ssl  INTEGER DEFAULT TRUE,
+    cloud_broker_user TEXT DEFAULT NULL,
+    cloud_broker_password TEXT DEFAULT NULL,
+    cloud_broker_mqtt_keepalive INTEGER default 120,
+    cloud_broker_forwards TEXT DEFAULT '[\"home/+/+/power\"]' CHECK (json_valid(cloud_broker_forwards)),
+    cloud_broker_subscribes TEXT DEFAULT NULL CHECK (json_valid(cloud_broker_forwards)),
+    --- 
+    gmail_password  TEXT DEFAULT NULL,
+    gmail_user  TEXT DEFAULT NULL,
+    lat_long TEXT DEFAULT "34.205784113638906, -117.14381968362446"
+);
+INSERT or ignore INTO config (id) VALUES (0);  -- this is a singleton
+PRAGMA foreign_keys = ON;
+"""
 class database:
     def __init__(self, row_factory=True):
+        import http_common as const
         print(const.DB_NAME)
         self.con = sqlite3.connect(const.DB_NAME, timeout=const.DB_TIMEOUT)
         self.con.execute("PRAGMA foreign_keys = ON;")
@@ -45,7 +212,7 @@ class database:
             cur.close()
         except:
             cur.close()
-            self.initialize()
+            initialize(self.con)
 
     def __del__(self):
         try:
@@ -614,22 +781,7 @@ class database:
         all = cur.fetchall()
         return all
         
-    def process_sql(self,sql_text):
-        # 1. Split into individual lines to strip inline comments safely
-        lines_raw = sql_text.split('\n')
-        clean_lines = []
-        for line in lines_raw:
-            # Split by comment marker and take the left side (the actual SQL code)
-            code_part = line.split('--')[0]
-            # Only keep it if it contains actual characters
-            if code_part.strip():
-                clean_lines.append(code_part.strip())  
-        # 2. Join the cleaned lines back together with a space
-        #    This safely flattens internal newlines into a single line
-        flattened_sql = " ".join(clean_lines)
-        # 3. Now it is safe to split into distinct statements by semicolon
-        statements = [stmt.strip() for stmt in flattened_sql.split(';') if stmt.strip()]
-        return statements
+    
        
     def test_data(self):
         inserts = """
@@ -709,7 +861,7 @@ INSERT INTO "emailaddr_in_events" ("event_id","emailaddr_name") VALUES (1,'don')
 """
         xprint("loading test data")
         cur = self.con.cursor()
-        cleaned_statements = self.process_sql(inserts)
+        cleaned_statements = process_sql(inserts)
         for stmt in cleaned_statements:
             try:
                 cur.execute(stmt)
@@ -718,193 +870,55 @@ INSERT INTO "emailaddr_in_events" ("event_id","emailaddr_name") VALUES (1,'don')
                 exit()
         
 
-    def initialize(self, create_test_data=False):
-        create="""
-PRAGMA foreign_keys = OFF;
-DROP TABLE IF EXISTS mqtt_device;
-CREATE TABLE mqtt_device (
-    friendly_name TEXT PRIMARY KEY,
-    description TEXT,
-    source TEXT, -- "zigbee", "IP", "manual", etc.
-    date  INTEGER DEFAULT (unixepoch())
-);
-
-DROP TABLE IF EXISTS mqtt_feature;
-CREATE TABLE mqtt_feature (
-    mqtt_feature_id INTEGER PRIMARY KEY,
-    friendly_name TEXT NOT NULL,
-    property TEXT,  -- state 
-    description TEXT,
-    type TEXT,  -- binary, numeric, etc
-    access TEXT,  -- device "pub"lishes this or "sub"scribes to this
-    topic TEXT NOT NULL,
-    true_value TEXT, -- also other values
-    false_value TEXT,
-    
-    -- Hidden fingerprint column that catches NULL duplicates
-    _fingerprint TEXT GENERATED ALWAYS AS (
-        friendly_name || '|' || 
-        COALESCE(property, '') || '|' || 
-        COALESCE(description, '') || '|' || 
-        COALESCE(type, '') || '|' || 
-        COALESCE(access, '') || '|' || 
-        topic || '|' || 
-        COALESCE(true_value, '') || '|' || 
-        COALESCE(false_value, '')
-    ) STORED UNIQUE,
-    
-    FOREIGN KEY (friendly_name) REFERENCES mqtt_device (friendly_name) ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS timers;
-CREATE TABLE timers (
-    timer_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mqtt_feature_id INTEGER NOT NULL,
-    --topic TEXT NOT NULL,
-    --true_value TEXT NOT NULL,  
-    --false_value TEXT,    
-    days TEXT,                    
-    start_type TEXT,              
-    start_hour INTEGER,           
-    start_minute INTEGER,         
-    start_offset INTEGER,         
-    stop_type TEXT,               
-    stop_hour INTEGER,            
-    stop_minute INTEGER,          
-    stop_offset INTEGER,          
-    time_to_stop TEXT,            
-    time_to_start TEXT,           
-    seconds_from_midnight INTEGER,
-    invert INTEGER DEFAULT 0,
-    state INTEGER DEFAULT 0,
-    FOREIGN KEY (mqtt_feature_id) 
-        REFERENCES mqtt_feature (mqtt_feature_id) 
-        ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS triggers;
-CREATE TABLE triggers (
-    sub_mqtt_feature_id INTEGER,
-    sub_payload TEXT NOT NULL, -- if it matches this true_value...
-    pub_mqtt_feature_id INTEGER,
-    pub_payload TEXT NOT NULL, -- ...with this true_value payload
-    PRIMARY KEY (sub_mqtt_feature_id, sub_payload, pub_mqtt_feature_id, pub_payload)
-    FOREIGN KEY (sub_mqtt_feature_id) 
-        REFERENCES mqtt_feature (mqtt_feature_id) 
-        ON DELETE CASCADE,
-    FOREIGN KEY (pub_mqtt_feature_id) 
-        REFERENCES mqtt_feature (mqtt_feature_id) 
-        ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS voice_device;
-CREATE TABLE voice_device ( -- was wemo (
-    id INTEGER PRIMARY KEY,
-    mqtt_feature_id INTEGER,  
-    voice_name TEXT UNIQUE, 
-    port INTEGER UNIQUE,   
-    -- friendly_name TEXT,          
-    -- property TEXT,
-    topic TEXT,
-    true_value,
-    handler,   -- "wemo" or "hue" 
-    qos INTEGER DEFAULT 0,
-    retain INTEGER DEFAULT 0,
-    FOREIGN KEY (mqtt_feature_id) 
-        REFERENCES mqtt_feature (mqtt_feature_id) 
-        ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS cameras;
-CREATE TABLE cameras (
-    camera_name TEXT PRIMARY KEY,
-    url TEXT NOT NULL,
-    user TEXT,
-    password TEXT,
-    rotate INTEGER DEFAULT 0
-);
-
-DROP TABLE IF EXISTS emailaddr;
-CREATE TABLE emailaddr (
-    emailaddr_name TEXT PRIMARY KEY, 
-    email_address TEXT NOT NULL      
-);
-
-DROP TABLE IF EXISTS events;
-CREATE TABLE events (
-    event_id INTEGER PRIMARY KEY,
-    mqtt_feature_id INTEGER, 
-    events_name TEXT,                 
-    -- mqtt_topic TEXT NOT NULL,   
-    -- true_value,              
-    matching_payload TEXT,
-    only_on_change_of_payload INTEGER DEFAULT 1, 
-    subject TEXT,                    
-    body TEXT,                    
-    -- UNIQUE (events_name, matching_payload),
-    UNIQUE (events_name), -- Required so junction tables can bind to event name alone
-    FOREIGN KEY (mqtt_feature_id) 
-        REFERENCES mqtt_feature (mqtt_feature_id) 
-        ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS cameras_in_events;
-CREATE TABLE cameras_in_events (
-    event_id INTEGER,
-    camera_name TEXT,
-    PRIMARY KEY (event_id, camera_name),
-    FOREIGN KEY (event_id) 
-        REFERENCES events (event_id) 
-        ON DELETE CASCADE,
-    FOREIGN KEY (camera_name) 
-        REFERENCES cameras (camera_name) 
-        ON DELETE CASCADE
-);
-
-DROP TABLE IF EXISTS emailaddr_in_events;
-CREATE TABLE emailaddr_in_events (
-    event_id TEXT,
-    emailaddr_name TEXT,
-    PRIMARY KEY (event_id, emailaddr_name),
-    FOREIGN KEY (event_id) 
-        REFERENCES events (event_id) 
-        ON DELETE CASCADE,
-    FOREIGN KEY (emailaddr_name) 
-        REFERENCES emailaddr (emailaddr_name) 
-        ON DELETE CASCADE
-);
-
-drop table if exists config;
-CREATE TABLE IF NOT EXISTS config ( -- this is a singleton
-    id INTEGER PRIMARY KEY CHECK (id = 0),
-    alive_interval INTEGER DEFAULT 30,
-    publish  TEXT DEFAULT "home/alertaway/power",
-    -- zigbee_refresh_seconds INTEGER default 30,
-    -- local broker mosquitto
-    cloud_broker_ip TEXT  DEFAULT NULL,
-    cloud_broker_port INTEGER DEFAULT 8883,
-    cloud_broker_ssl  INTEGER DEFAULT TRUE,
-    cloud_broker_user TEXT DEFAULT NULL,
-    cloud_broker_password TEXT DEFAULT NULL,
-    cloud_broker_mqtt_keepalive INTEGER default 120,
-    cloud_broker_forwards TEXT DEFAULT '[\"home/+/+/power\"]' CHECK (json_valid(cloud_broker_forwards))
-    --- 
-    gmail_password  TEXT DEFAULT NULL,
-    gmail_user  TEXT DEFAULT NULL,
-    lat_long TEXT DEFAULT "34.205784113638906, -117.14381968362446"
-);
-INSERT or ignore INTO config (id) VALUES (0);  -- this is a singleton
-PRAGMA foreign_keys = ON;
-"""
-        cur = self.con.cursor()
-        cleaned_statements = self.process_sql(create)
+    # def initialize(self, create_test_data=False):
+        # cur = self.con.cursor()
+        # cleaned_statements = process_sql(database_schema)
+        # for stmt in cleaned_statements:
+            # #xprint(stmt)
+            # try:
+                # cur.execute(stmt)
+            # except Exception as e:
+                # xprint(f"\n{stmt}\n{e}")
+                # exit()
+                
+def process_sql(sql_text):
+        # 1. Split into individual lines to strip inline comments safely
+        lines_raw = sql_text.split('\n')
+        clean_lines = []
+        for line in lines_raw:
+            # Split by comment marker and take the left side (the actual SQL code)
+            code_part = line.split('--')[0]
+            # Only keep it if it contains actual characters
+            if code_part.strip():
+                clean_lines.append(code_part.strip())  
+        # 2. Join the cleaned lines back together with a space
+        #    This safely flattens internal newlines into a single line
+        flattened_sql = " ".join(clean_lines)
+        # 3. Now it is safe to split into distinct statements by semicolon
+        statements = [stmt.strip() for stmt in flattened_sql.split(';') if stmt.strip()]
+        return statements    
+                    
+async def aio_initialize(db):
+        cleaned_statements = process_sql(database_schema)
         for stmt in cleaned_statements:
             #xprint(stmt)
             try:
-                cur.execute(stmt)
+                await db.execute(stmt)
             except Exception as e:
                 xprint(f"\n{stmt}\n{e}")
                 exit()
+        await db.commit()
+        
+def initialize(db):
+        cleaned_statements = process_sql(database_schema)
+        for stmt in cleaned_statements:
+            #xprint(stmt)
+            try:
+                db.execute(stmt)
+            except Exception as e:
+                xprint(f"\n{stmt}\n{e}")
+                exit()
+        db.commit()
                 
 def load_test_data():
     xprint("opening database")

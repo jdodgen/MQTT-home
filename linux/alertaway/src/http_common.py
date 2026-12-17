@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager, contextmanager
 import ipaddress
 import re
 
+
 # production ports
 # DB_NAME = "devices.db"
 
@@ -97,6 +98,12 @@ async def get_config_async():
         row["cloud_broker_forwards"] = "\n".join(forwards_list) if isinstance(forwards_list, list) else ""
     except (json.JSONDecodeError, TypeError):
         row["cloud_broker_forwards"] = ""
+    raw_subscribes = row.get("cloud_broker_subscribes") or "[]"
+    try:
+        subscribes_list = json.loads(raw_subscribes)
+        row["cloud_broker_subscribes"] = "\n".join(subscribes_list) if isinstance(subscribes_list, list) else ""
+    except (json.JSONDecodeError, TypeError):
+        row["cloud_broker_subscribes"] = ""
     return row
 
 
@@ -116,6 +123,12 @@ def get_db_config():
                 row["cloud_broker_forwards"] = "\n".join(forwards_list) if isinstance(forwards_list, list) else ""
             except (json.JSONDecodeError, TypeError):
                 row["cloud_broker_forwards"] = ""
+            raw_subscribes = row.get("cloud_broker_subscribes") or "[]"
+            try:
+                subscribes_list = json.loads(raw_subscribes)
+                row["cloud_broker_subscribes"] = "\n".join(subscribes_list) if isinstance(subscribes_list, list) else ""
+            except (json.JSONDecodeError, TypeError):
+                row["cloud_broker_subscribes"] = ""
             return dict(row) if row else None
     except sqlite3.Error as e:
         print(f"Database error: {e}")
@@ -209,23 +222,32 @@ def get_ip():
 #    return cfg["broker_mqtt_port"]
 
 @asynccontextmanager
-async def db_connect(row_factory=True):
+async def db_connect():
+    import database
     db = await aiosqlite.connect(DB_NAME)
     try:
-        if row_factory:
-            db.row_factory = aiosqlite.Row
+        db.row_factory = aiosqlite.Row
         await db.execute("PRAGMA foreign_keys = ON;")
+        try:  # see if  db exists
+            await db.execute("SELECT rowid FROM config WHERE id = 0")
+        except:
+            await database.aio_initialize(db)
         yield db
     finally:
         await db.close()
         
 @contextmanager
 def db_connect_sync(row_factory=True):
+    import database
     db = sqlite3.connect(DB_NAME)
     try:
         if row_factory:
             db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON;")
+        try:  # see if  db exists
+            db.execute("SELECT rowid FROM config WHERE id = 0")
+        except:
+            database.initialize(db)
         yield db  
     finally:
         # 3. This block will now execute perfectly when exiting
@@ -249,8 +271,22 @@ def patch_db():
     except sqlite3.OperationalError as e:
         if "duplicate column name" in str(e).lower():
             pass  # Column already exists; safe to ignore
+        elif "no such table" in str(e).lower():
+            pass  # new db so patch not needed
         else:
-            print(f"Database error: {e}")   
+            print(f"Database error: {e}")
+    try:
+        with db_connect_sync() as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("alter table config add cloud_broker_subscribes TEXT DEFAULT '[]' CHECK (json_valid(cloud_broker_forwards))")
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" in str(e).lower():
+            pass  # Column already exists; safe to ignore
+        elif "no such table" in str(e).lower():
+            pass  # new db so patch not needed
+        else:
+            print(f"Database error: {e}")
         
 patch_db()  
 
