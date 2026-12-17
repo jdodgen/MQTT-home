@@ -9,6 +9,7 @@ import json
 import os
 import re
 import tempfile
+import database
 
 restart_needed = False
 
@@ -33,12 +34,34 @@ msg = []
 async def update_config(db_path, data):
     global restart_needed
     restart_needed = True
-    submitted_text = data.get("cloud_broker_forwards", "")
-    topics = [line.strip() for line in submitted_text.splitlines() if line.strip()]
-    json_to_save = json.dumps(topics)
-
-# Pass json_to_save into your SQLite query for cloud_broker_forwards
-
+    if data['cloud_broker_ip'].strip():
+        if config.valid_host_syntax(data['cloud_broker_ip']):
+            if data['cloud_broker_port'].strip() and config.is_valid_port(data['cloud_broker_port']):
+                pass
+            else:
+                return f"Invalid port '{data['cloud_broker_port']}'"
+        else:
+            return f"invalid host syntax '{data['cloud_broker_ip']}'"
+    forward_text = data.get("cloud_broker_forwards", "")
+    forward_topics = []
+    for line in forward_text.splitlines():
+        cleaned = line.strip()
+        if cleaned:
+            if config.is_valid_mqtt_topic(cleaned):
+                forward_topics.append(cleaned)
+            else:
+                return f"Not a valid MQTT topic '{cleaned}'"
+    forward_json = json.dumps(forward_topics)
+    subscribe_text = data.get("cloud_broker_subscribes", "")
+    subscribe_topics = []
+    for line in subscribe_text.splitlines():
+        cleaned = line.strip()
+        if cleaned:
+            if config.is_valid_mqtt_topic(cleaned):
+                subscribe_topics.append(cleaned)
+            else:
+                return f"Not a valid MQTT topic '{cleaned}'"
+    subscribe_json = json.dumps(subscribe_topics)
     # 'async with' ensures the connection is closed even if an error occurs
     print(f"update_config: {data}")
     async with aiosqlite.connect(db_path) as db:
@@ -56,6 +79,7 @@ async def update_config(db_path, data):
                     cloud_broker_password = ?,
                     cloud_broker_mqtt_keepalive = ?,
                     cloud_broker_forwards = ?,
+                    cloud_broker_subscribes = ?,
                     --- 
                     gmail_password = ?,
                     gmail_user = ?,
@@ -74,7 +98,8 @@ async def update_config(db_path, data):
                                 data['cloud_broker_password'],
                                 data['cloud_broker_mqtt_keepalive'],
                                 #data['cloud_broker_forwards'],
-                                json_to_save,
+                                forward_json,
+                                subscribe_json,
                                 #
                                 data['gmail_password'],
                                 data['gmail_user'],

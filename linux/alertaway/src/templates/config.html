@@ -18,7 +18,7 @@
         <hr>
         <h3>Cloud Broker</h3>
         <label>IP:</label>
-        <input type="text" maxlength=60 name="cloud_broker_ip" value="{{ config.cloud_broker_ip }}"><br>
+        <input type="text" maxlength="60" name="cloud_broker_ip" value="{{ config.cloud_broker_ip or '' }}"><br>
         <label>Port:</label>
         <input 
               type="text" 
@@ -48,7 +48,10 @@
             <label for="cloud_broker_forwards">Forward topics:</label>
             <textarea id="cloud_broker_forwards" name="cloud_broker_forwards" rows="5" cols="30">{{ config.cloud_broker_forwards }}</textarea>
         </div><br>
-
+        <div style="display: inline-flex; flex-direction: column; align-items: flex-start;">
+            <label for="cloud_broker_subscribes">Subscribe topics:</label>
+            <textarea id="cloud_broker_subscribes" name="cloud_broker_subscribes" rows="5" cols="30">{{ config.cloud_broker_subscribes }}</textarea>
+        </div><br>
         <hr>
         <h3>Latitude, longitude (from google maps)</h3>
         <label>Lat,Long:</label>
