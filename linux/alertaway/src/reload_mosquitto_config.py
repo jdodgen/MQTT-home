@@ -16,6 +16,10 @@ def config_text():
         port = "1883"
     mosquitto_config = \
         textwrap.dedent(f'''
+        # mosquitto config file
+        # created by reload_mosquitto_config.py so make changes there
+        # using items from the config table
+        #
         # --- Local Broker Settings ---
         listener {port} 0.0.0.0
         allow_anonymous true
@@ -62,6 +66,7 @@ def config_text():
             mosquitto_config += f"topic {topic} out 1\n" 
         for topic in subscribe_topics:  # they are cleaned and valadated above
             mosquitto_config += f"topic {topic} in 1\n" 
+    mosquitto_config += "# --- end ---"
     return mosquitto_config
 
 def _write_atomic(config_text: str, target_path: str) -> None:
