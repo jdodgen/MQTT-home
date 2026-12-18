@@ -58,7 +58,7 @@ MQTT_LOCAL_PORT = "1883"
 MQTT_LOCAL_SSL = False
 MQTT_LOCAL_USER = ""
 MQTT_LOCAL_PASSWORD = ""
-MOSQUITTO_FILE_PATH = "/etc/mosquitto/mosquitto.conf"
+MOSQUITTO_CONF_PATH = "/etc/mosquitto/mosquitto.conf"
 MOSQUITTO_SLEEP_SECONDS = 1000 # change when checking for termination in future versions
 #
 HOME_MQTT_DEVICES = "home/MQTTdevices/configuration"  # Normalized json of ALL devices.  home-broker "publish reatain"s this for other apps it has all the zb and ip devices unified

@@ -74,12 +74,15 @@ def _write_atomic(config_text: str, target_path: str) -> None:
     with tempfile.NamedTemporaryFile("w", dir=target_dir, delete=False) as tmp:
         tmp.write(config_text)
         tmp_path = tmp.name
-
     os.chmod(tmp_path, 0o640)
     os.replace(tmp_path, target_path)
-
-
+    
+def refresh():
+    txt = config_text()
+    _write_atomic(txt, config.MOSQUITTO_CONF_PATH)
+    return txt
+    
 
 if __name__ == "__main__":
-    txt = config_text()
+    txt = refresh()
     print(txt)

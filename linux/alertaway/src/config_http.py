@@ -63,7 +63,7 @@ async def update_config(db_path, data):
                 return f"Not a valid MQTT topic '{cleaned}'"
     subscribe_json = json.dumps(subscribe_topics)
     # 'async with' ensures the connection is closed even if an error occurs
-    print(f"update_config: {data}")
+    # print(f"update_config: {data}")
     async with aiosqlite.connect(db_path) as db:
         # Business logic remains the same
         ssl_val = 1 if 'ssl' in data else 0
