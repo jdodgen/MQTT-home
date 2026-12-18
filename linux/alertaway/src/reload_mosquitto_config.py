@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import textwrap
+import restart_service
 
 
 def config_text():
@@ -78,11 +79,23 @@ def _write_atomic(config_text: str, target_path: str) -> None:
     os.replace(tmp_path, target_path)
     
 def refresh():
-    txt = config_text()
-    _write_atomic(txt, config.MOSQUITTO_CONF_PATH)
-    return txt
+    try:
+        txt = config_text()
+        msg = None
+        try:
+            _write_atomic(txt, config.MOSQUITTO_CONF_PATH)
+            try:
+                msg=restart_service.restart("mosquitto"),
+            except:
+                print("mosquitto restart failed")
+        except:
+            msg="config write failed"
+    except:
+        msg = "creating config text failed"
+    return msg, txt
     
 
 if __name__ == "__main__":
-    txt = refresh()
+    msg, txt = refresh()
+    print(msg)
     print(txt)
