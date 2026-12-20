@@ -225,20 +225,20 @@ class database:
         self.con.commit()
         self.con.close()
 
-    def replace_password(self, pw):
-        if pw == "":
-            return False
-        cur = self.con.cursor()
-        status = True
-        try:
-            cur.execute("""
-            insert or replace into password (password) values (?)""",
-                (pw,))
-        except:
-            status = False
-        cur.close()
-        self.con.commit()
-        return status
+    # def replace_password(self, pw):
+        # if pw == "":
+            # return False
+        # cur = self.con.cursor()
+        # status = True
+        # try:
+            # cur.execute("""
+            # insert or replace into password (password) values (?)""",
+                # (pw,))
+        # except:
+            # status = False
+        # cur.close()
+        # self.con.commit()
+        # return status
 
     # def get_devices_for_wemo(self):
         # cur = self.con.cursor()
@@ -261,46 +261,46 @@ class database:
         # cur.close()
         # return all
 
-    def get_fauxmo_devices(self):
-        cur = self.con.cursor()
-        where = ''
-        cur.execute("""
-        select
-            port,
-            voice_name,
-            mqtt_feature.topic,
-            mqtt_feature.true_value,
-            mqtt_feature.false_value,
-            qos,
-            retain
-        from voice_device
-        join mqtt_feature on mqtt_feature.mqtt_feature_id = voice_device.mqtt_feature_id
-        where voice_device.handler = "wemo"
-        """)
-        all = cur.fetchall()
-        cur.close()
-        return all
+    # def get_fauxmo_devices(self):
+        # cur = self.con.cursor()
+        # where = ''
+        # cur.execute("""
+        # select
+            # port,
+            # voice_name,
+            # mqtt_feature.topic,
+            # mqtt_feature.true_value,
+            # mqtt_feature.false_value,
+            # qos,
+            # retain
+        # from voice_device
+        # join mqtt_feature on mqtt_feature.mqtt_feature_id = voice_device.mqtt_feature_id
+        # where voice_device.handler = "wemo"
+        # """)
+        # all = cur.fetchall()
+        # cur.close()
+        # return all
 
-    def get_all_features(self):
-        cur = self.con.cursor()
-        query = """
-        select
-            friendly_name,
-            property,
-            description,
-            type,
-            access,
-            topic,
-            true_value,
-            false_value
-        from mqtt_feature
-        order by friendly_name, property
-        """
-        cur.execute(query)
-        all = cur.fetchall()
-        print(all)
-        cur.close()
-        return all
+    # def get_all_features(self):
+        # cur = self.con.cursor()
+        # query = """
+        # select
+            # friendly_name,
+            # property,
+            # description,
+            # type,
+            # access,
+            # topic,
+            # true_value,
+            # false_value
+        # from mqtt_feature
+        # order by friendly_name, property
+        # """
+        # cur.execute(query)
+        # all = cur.fetchall()
+        # print(all)
+        # cur.close()
+        # return all
 
     def get_all_devices_features(self):
         cur = self.con.cursor()
@@ -550,48 +550,48 @@ class database:
         # cur.close()
         # self.con.commit()
 
-    def create_voice(self, voice_name, port, feature_row_id):
-        if voice_name == "":
-            return False
-        cur = self.con.cursor()
-        if not port:
-            cur.execute("""
-            select COALESCE(max(port),0)home_MQTT_devices
-                from wemo
-            """)
-            largest_port = cur.fetchone()[0]
-            cur.close()
-            print("current largest_port[%s]" % largest_port)
-            if  largest_port == 0:
-                port = const.BASE_FAXMO_PORT
-            else:
-                port = int(largest_port) + 1
-            cur = self.con.cursor()
-        status = True
-        try:
-            cur.execute("""
-            insert or replace into wemo (
-               voice_name,
-               port,
-               friendly_name,
-               property,
-               topic
-               )
-                select
-                ?,
-                ?,
-                mqtt_device.friendly_name,
-                mqtt_feature.property,
-                mqtt_feature.topic
-                from mqtt_feature
-                join  mqtt_device on mqtt_device.friendly_name = mqtt_feature.friendly_name
-                where mqtt_feature.rowid = ? """, (voice_name,  port, feature_row_id,))
-        except Exception as e:
-            print("create_voice failed,", e)
-            status = False
-        cur.close()
-        self.con.commit()
-        return status
+    # def create_voice(self, voice_name, port, feature_row_id):
+        # if voice_name == "":
+            # return False
+        # cur = self.con.cursor()
+        # if not port:
+            # cur.execute("""
+            # select COALESCE(max(port),0)home_MQTT_devices
+                # from wemo
+            # """)
+            # largest_port = cur.fetchone()[0]
+            # cur.close()
+            # print("current largest_port[%s]" % largest_port)
+            # if  largest_port == 0:
+                # port = const.BASE_FAXMO_PORT
+            # else:
+                # port = int(largest_port) + 1
+            # cur = self.con.cursor()
+        # status = True
+        # try:
+            # cur.execute("""
+            # insert or replace into wemo (
+               # voice_name,
+               # port,
+               # friendly_name,
+               # property,
+               # topic
+               # )
+                # select
+                # ?,
+                # ?,
+                # mqtt_device.friendly_name,
+                # mqtt_feature.property,
+                # mqtt_feature.topic
+                # from mqtt_feature
+                # join  mqtt_device on mqtt_device.friendly_name = mqtt_feature.friendly_name
+                # where mqtt_feature.rowid = ? """, (voice_name,  port, feature_row_id,))
+        # except Exception as e:
+            # print("create_voice failed,", e)
+            # status = False
+        # cur.close()
+        # self.con.commit()
+        # return status
 
     # def get_all_wemo(self):
         # cur = self.con.cursor()
