@@ -102,8 +102,21 @@ end = """
 
 
 def build_cfg() -> str:
-    db = database.database()
-    devices = db.get_fauxmo_devices()
+    with config.db_connect_sync() as db:
+        cursor = db.execute("""
+            select
+                port,
+                voice_name,
+                mqtt_feature.topic,
+                mqtt_feature.true_value,
+                mqtt_feature.false_value,
+                qos,
+                retain
+            from voice_device
+            join mqtt_feature on mqtt_feature.mqtt_feature_id = voice_device.mqtt_feature_id
+            where voice_device.handler = "wemo"
+            """)
+        devices = cursor.fetchall()
     if len(devices) > 0:
         fauxmo_cfg = head % (config.MQTTPLUGIN)
         print("number of fauxmo devices[%s]" % (len(devices),))
