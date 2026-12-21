@@ -221,21 +221,6 @@ def get_ip():
 #    cfg = get_db_config()
 #    return cfg["broker_mqtt_port"]
 
-@asynccontextmanager
-async def db_connect():
-    import database
-    db = await aiosqlite.connect(DB_NAME)
-    try:
-        db.row_factory = aiosqlite.Row
-        await db.execute("PRAGMA foreign_keys = ON;")
-        try:  # see if  db exists
-            await db.execute("SELECT rowid FROM config WHERE id = 0")
-        except:
-            await database.aio_initialize(db)
-        yield db
-    finally:
-        await db.close()
-        
 @contextmanager
 def db_connect_sync(row_factory=True):
     import database
@@ -244,14 +229,37 @@ def db_connect_sync(row_factory=True):
         if row_factory:
             db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON;")
-        try:  # see if  db exists
+        try:  # see if db exists
             db.execute("SELECT rowid FROM config WHERE id = 0")
-        except:
+        except sqlite3.OperationalError:
             database.initialize(db)
-        yield db  
+        yield db
+        db.commit()          # Auto-commits if the 'with' block finishes without error
+    except Exception:
+        db.rollback()        # Rolls back cleanly if an exception happens inside 'with'
+        raise
     finally:
-        # 3. This block will now execute perfectly when exiting
         db.close()
+
+@asynccontextmanager
+async def db_connect():
+    import database
+    db = await aiosqlite.connect(DB_NAME)
+    try:
+        db.row_factory = aiosqlite.Row
+        await db.execute("PRAGMA foreign_keys = ON;")
+        try:  # see if db exists
+            await db.execute("SELECT rowid FROM config WHERE id = 0")
+        except Exception:
+            await database.aio_initialize(db)
+        yield db
+        await db.commit()    # Auto-commits if the 'async with' block finishes without error
+    except Exception:
+        await db.rollback()
+        raise
+    finally:
+        await db.close()
+
     
 def get_uuid():
     # Get the hardware address
