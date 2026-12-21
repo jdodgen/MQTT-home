@@ -1,5 +1,5 @@
 # MIT licence, copyright 2025,2026 Jim Dodgen
-VERSION = 0.4
+VERSION = 0.5
 TESTING_NO_BROKER = False
 
 import time
@@ -8,6 +8,7 @@ import datetime
 from dateutil import tz
 import asyncio
 from aiomqtt import Client
+#import aiosqlite
 import http_common as config
 import timers_tools
 
@@ -152,14 +153,42 @@ async def start_timers(lat_long, times, current_day_tasks):
     for atime in times:
         print("start_timers starting:", atime["topic"])
         await process_timer(sunrize_seconds, sunset_seconds, lat_long, atime, current_day_tasks)
+        
+async def get_timers_for_today():
+        print("get_timers_for_today")
+        async with config.db_connect() as db:
+            async with db.execute("""
+            select
+                timer_id,
+                mqtt_feature.mqtt_feature_id as mqtt_feature_id,
+                mqtt_feature.topic as topic,
+                mqtt_feature.true_value as true_value,
+                mqtt_feature.false_value as false_value,
+                days,
+                start_type,
+                start_hour,
+                start_minute,
+                start_offset,
+                stop_type,
+                stop_hour,
+                stop_minute,
+                stop_offset,
+                invert,
+                state
+                from timers
+                join mqtt_feature on mqtt_feature.mqtt_feature_id = timers.mqtt_feature_id
+                WHERE days LIKE strftime('%%%w%%','now' ,'localtime')
+            """)  as cursor:
+                all = await cursor.fetchall()
+        return all
 
 async def main():
     import database
-    db = database.database(row_factory=True)
+    #db = database.database(row_factory=True)
     # current day's active scheduled sleep tasks
     current_day_tasks = []
     # Initial startup for day one
-    await start_timers(config.get_db_config()["lat_long"], db.get_timers_for_today(), current_day_tasks)
+    await start_timers((await config.get_config_async())["lat_long"], await get_timers_for_today(), current_day_tasks)
     while True:
         await sleep_until_one_second_after_midnight()
         print(f"{time_now()} Midnight reached. Purging yesterday's lingering scheduled tasks...")
@@ -167,9 +196,9 @@ async def main():
             if not task.done():
                 task.cancel()
         current_day_tasks.clear()
-        timers_for_today = db.get_timers_for_today()
+        timers_for_today = await get_timers_for_today()
         # Load up fresh configs and spin up new clean tasks
-        await start_timers(config.get_db_config()["lat_long"], timers_for_today, current_day_tasks)
+        await start_timers((await config.get_config_async())["lat_long"], timers_for_today, current_day_tasks)
 
 if __name__ == "__main__":
     asyncio.run(main())
