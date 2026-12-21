@@ -1,9 +1,11 @@
-# MIT Licence 
-import database
+# MIT Licence copyright 2026 jim dodgen
+#import database
 import json
 from message import publish_single
 #import const
 from mqtt_hello import hello_refresh_request
+import http_common as config
+import device_sql_tools as dev
 
 
 '''The access property is a 3-bit bitmask.
@@ -37,7 +39,7 @@ def load_IP_device(db, address, payload):
         description = device["desc"]
         features = device["features"]
         print("name[%s] desc[%s]" % (name, description))
-        exists = database.insert_or_update_device(db, description, name, "IP")
+        exists = dev.insert_or_update_device(db, description, name, "IP")
         if not exists:
             change_record_count += 1
     except Exception:
@@ -55,23 +57,24 @@ def load_IP_device(db, address, payload):
                 topic = f["topic"] if "topic" in f else f["pub_topic"] if "pub_topic" in f else None
                 feature_description = f["desc"] if "desc" in f else None
                 print(f"topic: {topic}, feature_description {feature_description}")
-                feat_list = [         
+                feat_list = {         
                     "friendly_name": name, 
                     "property": property,  
                     "description": feature_description,
                     "type": type,
-                    "access" access,
+                    "access": access,
                     "topic": topic,
                     "true_value": f["payload_on"]  if "payload_on"  in f else None,
-                    "false_value": f["payload_off"] if "payload_off" in f else None,]
+                    "false_value": f["payload_off"] if "payload_off" in f else None,
+                    }
                 print("feat list", feat_list)                
-                exists = database.insert_device_feature(db, feat_list)
+                exists = dev.insert_device_feature(db, feat_list)
                 if not exists:
                     change_record_count += 1
         if change_record_count > 0:
             publish_single(hello_refresh_request, "load_IP_device") 
 
-# this is a load of some test data from micropython devices 
+# this is a load of some test data from IP devices 
 if __name__ == "__main__":
     valve_payload = '''
 {
@@ -107,12 +110,12 @@ if __name__ == "__main__":
   ]
 }
 '''
-   #  topic, payload = _example_home_broker_publish()
-    db = database.database()
+   # topic, payload = _example_home_broker_publish()
+   # db = database.database()
     device =json.loads(valve_payload)
     print("device [%s]" % (device,))
     with config.db_connect_sync() as db:  
-		load_IP_device(db, "999", valve_payload)
+        load_IP_device(db, "999", valve_payload)
 
     # door_bell_payload = '''
 # {

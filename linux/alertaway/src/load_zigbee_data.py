@@ -1,13 +1,14 @@
 # MIT licence copyright 2026 Jim Dodgen
 #
 import message 
-import database
+#import database
 import json
 import time
 import queue
 #import const
 # import multiprocessing
 import http_common as config
+import device_sql_tools as dev
 
 #
 # conditional print
@@ -88,7 +89,7 @@ def load_database_from_zigbee(zigbee2mqtt_devices):
             #print("definition", definition)
             description = definition["description"]   
             print("description[%s]  ieee[%s] friendly[%s]" % (description, address, name))
-            new = database.insert_or_update_device(db, description, name, "ZB")
+            new = dev.insert_or_update_device(db, description, name, "ZB")
             #print("load_database_from_zigbee rc", rc)
             exposes = definition["exposes"]  # features
             if new:  # ignore existing devices
@@ -131,7 +132,7 @@ def load_database_from_zigbee(zigbee2mqtt_devices):
                     if can_set:
                         data_list["topic"] = "zigbee2mqtt/%s/set" %  (name)
                         data_list["access"] = "sub"
-                        database.insert_device_feature(db, data_list)
+                        dev.insert_device_feature(db, data_list)
                                         # name, 
                                         # property,  
                                         # desc,
@@ -145,12 +146,12 @@ def load_database_from_zigbee(zigbee2mqtt_devices):
                     if can_get:
                         data_list["topic"] = "zigbee2mqtt/%s/get" %  (name)
                         data_list["access"] = "sub"
-                        database.insert_device_feature(db, data_list)
+                        dev.insert_device_feature(db, data_list)
                         #print("did get")
                     if can_published:
                         data_list["topic"] = "zigbee2mqtt/%s" % name
                         data_list["access"] = "pub"    
-                        database.insert_device_feature(db, data_list)
+                        dev.insert_device_feature(db, data_list)
                         #print("did publish")
 
 def parse_access_flags(access):
