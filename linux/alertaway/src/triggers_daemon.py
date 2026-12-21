@@ -2,7 +2,7 @@
 
 import asyncio
 from aiomqtt import Client
-import database
+#import database
 import http_common as config
 
 xprint = print 
@@ -27,11 +27,30 @@ class AsyncTriggersDaemon:
         self.triggers = {}
         self.db = None      # Replace with your async DB client
         self.client = None  # Replace with your async MQTT client
-        self.load_triggers()
+        
+    @classmethod
+    async def create(cls):
+        self = cls()
+        await self.load_triggers()
+        return self
 
-    def load_triggers(self):
-        db = database.database(row_factory=True)
-        raw_triggers = db.get_all_triggers()
+    async def load_triggers(self):
+        #db = database.database(row_factory=True)
+        async with config.db_connect() as db:
+            async with db.execute("""
+                select
+                    triggers.rowid,
+                    pub_feature.topic as ptopic,
+                    triggers.pub_payload,
+                    sub_feature.topic as stopic,
+                    triggers.sub_payload
+                    from triggers
+                    join mqtt_feature as sub_feature on sub_feature.mqtt_feature_id = triggers.sub_mqtt_feature_id
+                    join mqtt_feature as pub_feature on pub_feature.mqtt_feature_id = triggers.pub_mqtt_feature_id
+                    order by sub_feature.topic
+                """) as cursor:
+                raw_triggers = await cursor.fetchall()
+        #raw_triggers = db.get_all_triggers()
         #db.close()
         self.triggers.clear()
         for t in raw_triggers:
@@ -69,42 +88,24 @@ class AsyncTriggersDaemon:
         #cfg = config.get_db_config()
         while True:
             try:
-                #print("Connecting to MQTT broker...")
-                #try:
-                # async with Client(hostname=cfg["local_broker_ip"], port=cfg["local_broker_port"]) as client
-                    # self.client = client
-                    # # self.load_triggers()
-                    
-                    # for sub_topic in self.triggers:
-                        # print(f"subscribing to: {sub_topic}")
-                        # await client.subscribe(sub_topic)
-                    
-                    # # Connection successful, reset the backoff delay
-                    # reconnect_delay = 1
-                    # print("MQTT connection established and topics subscribed.")
-                async with Client(hostname=config.MQTT_LOCAL_IP, port=config.MQTT_LOCAL_PORT) as client:
+                async with Client(hostname=config.MQTT_LOCAL_IP, port=int(config.MQTT_LOCAL_PORT)) as client:
                     print("broker connected")
-                    for sub_topic in self.triggers:
-                        print(f"subscribing to: {sub_topic}")
-                        await client.subscribe(sub_topic)
-                    async for message in client.messages:
-                        try:
-                            # Inner try/except: A bad message shouldn't drop the connection
-                            await self.handle_message(client, message.topic.value, message.payload)
-                        except Exception as msg_err:
-                            print(f"Error processing message on {message.topic}: {msg_err}")
-            # except aiomqtt.MqttError as net_err:
-                # # Handle expected network/broker drops
-                # print(f"MQTT connection lost: {net_err}. Retrying in {reconnect_delay}s...")
-                # await asyncio.sleep(reconnect_delay)
-                # reconnect_delay = min(reconnect_delay * 2, 60)  # Exponential backoff up to 1 minute
-            except Exception as critical_err:
-                # Handle completely unexpected bugs (e.g., database failures during load_triggers)
-                print(f"Unexpected daemon error: {critical_err}")
+            except Exception as e:
+                print(f"failed to connect to broker {e}")
                 await asyncio.sleep(5)  # Safe delay before trying to boot up again
+            else:
+                for sub_topic in self.triggers:
+                    print(f"subscribing to: {sub_topic}")
+                    await client.subscribe(sub_topic)
+                async for message in client.messages:
+                    try:
+                        # Inner try/except: A bad message shouldn't drop the connection
+                        await self.handle_message(client, message.topic.value, message.payload)
+                    except Exception as msg_err:
+                        print(f"Error processing message on {message.topic}: {msg_err}")
 
 async def main():
-    daemon = AsyncTriggersDaemon()
+    daemon = await AsyncTriggersDaemon.create()
     await daemon.mqtt_loop()
 
 if __name__ == "__main__":
