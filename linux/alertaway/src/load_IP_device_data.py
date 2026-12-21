@@ -24,7 +24,6 @@ def print(*args, **kwargs): # replace print
 #
 def load_IP_device(db, address, payload):
     print("processing %s" % (address,))
-    source = "IP"
     change_record_count = 0
     # print("Loading device descriptor:\n```\n%s\n```" % payload) 
     try:
@@ -38,7 +37,7 @@ def load_IP_device(db, address, payload):
         description = device["desc"]
         features = device["features"]
         print("name[%s] desc[%s]" % (name, description))
-        exists = db.insert_or_update_device(description, name, source)
+        exists = database.insert_or_update_device(db, description, name, "IP")
         if not exists:
             change_record_count += 1
     except Exception:
@@ -56,17 +55,17 @@ def load_IP_device(db, address, payload):
                 topic = f["topic"] if "topic" in f else f["pub_topic"] if "pub_topic" in f else None
                 feature_description = f["desc"] if "desc" in f else None
                 print(f"topic: {topic}, feature_description {feature_description}")
-                feat_list = [  
-                                    name, 
-                                    property,  
-                                    feature_description,
-                                    type,
-                                    access,
-                                    topic,
-                                    f["payload_on"]  if "payload_on"  in f else None,
-                                    f["payload_off"] if "payload_off" in f else None,]
+                feat_list = [         
+                    "friendly_name": name, 
+                    "property": property,  
+                    "description": feature_description,
+                    "type": type,
+                    "access" access,
+                    "topic": topic,
+                    "true_value": f["payload_on"]  if "payload_on"  in f else None,
+                    "false_value": f["payload_off"] if "payload_off" in f else None,]
                 print("feat list", feat_list)                
-                exists = db.insert_device_feature(feat_list)
+                exists = database.insert_device_feature(db, feat_list)
                 if not exists:
                     change_record_count += 1
         if change_record_count > 0:
@@ -112,7 +111,8 @@ if __name__ == "__main__":
     db = database.database()
     device =json.loads(valve_payload)
     print("device [%s]" % (device,))
-    load_IP_device(db, "999", valve_payload)
+    with config.db_connect_sync() as db:  
+		load_IP_device(db, "999", valve_payload)
 
     # door_bell_payload = '''
 # {

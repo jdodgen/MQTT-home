@@ -42,19 +42,34 @@ async def render_response(request, error): #,  manIP_rowid=None): # update_ip=Fa
 # #            MAIN_Q.get_nowait()
         # except queue.Empty:
             # break
-    context = {
+    
+        #"devices": DB.get_all_devices_features(),
+        async with config.db_connect() as db:
+            async with db.execute("""
+                select
+                    mqtt_feature.mqtt_feature_id,
+                    mqtt_device.friendly_name,
+                    mqtt_device.description as device_description,
+                    strftime('%Y-%m-%d', mqtt_device.date, 'unixepoch', 'localtime') as date,
+                    mqtt_feature.property,
+                    mqtt_feature.description,
+                    mqtt_feature.type,
+                    mqtt_feature.access,
+                    mqtt_feature.topic,
+                    mqtt_feature.true_value,
+                    mqtt_feature.false_value
+                from mqtt_device
+                left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
+                order by mqtt_feature.friendly_name, mqtt_feature.access desc
+                """) as cursor:
+            devices = await cursor.fetchall()
+        context = {
         "error_message": error,
         #"do_update_IP": update_ip,
         #"man_ip": DB.get_manIP_device(manIP_rowid),
-        "devices": DB.get_all_devices_features(),
-        #"autoIP_devices": DB.cook_devices_features_for_html(source='IP'),
-        #"zigbee_devices": DB.cook_devices_features_for_html(source='ZB'),
-        #"get_devices_for_wemo": DB.get_devices_for_wemo(),
-        #"all_wemo": DB.get_all_wemo(),
-        #"manual_device_names": DB.get_all_manual_device_names(),
+        "devices": devices,
         "nav_section": config.nav_section(raw=True)
-    }
-
+        }
     return aiohttp_jinja2.render_template('main.html', request, context)
 
 # 2. Define Route Handlers
@@ -74,7 +89,17 @@ async def create_IP_device(request):
         print("create_IP_device", name, desc)
         if name and desc: # and access:
             print("insert_or_ignore_device")
-            DB.insert_or_ignore_device(desc, name, "manIP")
+            
+            #DB.insert_or_ignore_device(desc, name, "manIP")
+            async with config.db_connect() as db:
+                    await db.execute("""
+                        insert or ignore into mqtt_device
+                            (description,
+                            friendly_name,
+                            source)
+                        values (?,?,?)
+                        """,
+                            (desc, name, "manIP"))
             data_list = {
                 "friendly_name": name, 
                 "property": "manual", #data["IP_property"],
@@ -84,9 +109,10 @@ async def create_IP_device(request):
                 "topic": data["IP_topic"],
                 "true_value": data["IP_true"],
                 "false_value": data["IP_false"],
-            }
+                }
             print("insert_device_feature")
-            DB.insert_device_feature(data_list)
+            with config.db_connect_sync() as db:
+                database.insert_device_feature(db, data_list)
         else:
             error_msg = "Both name description, and access needed"  
     return await render_response(request, error_msg)  
@@ -126,11 +152,22 @@ async def whoareyou(request):
     
 def send_mqtt_publish(feature_rowid, true_or_false):
     print(f"send_mqtt_publish rowid[{feature_rowid}] [{true_or_false}]")
-    (access, 
-    topic, 
-    true_value, 
-    false_value, 
-    ) = DB.get_feature_mqtt(feature_rowid)
+    async with config.db_connect() as db:
+		async with db.execute("""
+        select
+            access,
+            topic,
+            true_value,
+            false_value
+            from mqtt_feature
+            where rowid = ?
+        """, (feature_rowid,))  as cursor:
+		(access, 
+		topic, 
+		true_value, 
+		false_value, 
+		) = await cursor.fetchone()
+		#DB.get_feature_mqtt(feature_rowid)
     if true_or_false ==  "1":
         payload = true_value
     else:
@@ -158,13 +195,19 @@ async def all_devices(request):
             error="ZigBee devices refreshing"
         elif parts[0] == "delete_old":
             # subscribe.simple(const.zigbee2mqtt_bridge_devices, hostname=message.our_ip_address())
-            db.delete_marked_devices()
+            
+            #db.delete_marked_devices()
+            async with config.db_connect() as db:
+                    await db.execute('delete from mqtt_device where date = 0')
             error="marked zero-date devices removed"
         elif parts[0] == "iprefresh":
             publish.single(mqtt_hello.hello_request_topic) 
             error="Auto IP devices refreshed"
         elif parts[0] == 'delete':
-            DB.delete_device(parts[2])
+            
+            #DB.delete_device(parts[2])
+            async with config.db_connect() as db:
+                await db.execute("delete from mqtt_device where friendly_name = ?", (parts[2],))
         # elif parts[0] == "manIP":
             # update_IP = True
             # rowid = parts[1]

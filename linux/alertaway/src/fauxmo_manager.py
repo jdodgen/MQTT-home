@@ -28,7 +28,7 @@ import time
 # import fauxmo.cli
 # print("cli path", fauxmo.cli.__file__)
 # import const
-import database
+# import database
 # import multiprocessing
 #from message import our_ip_address
 import http_common as config

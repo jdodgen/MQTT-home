@@ -302,81 +302,81 @@ class database:
         # cur.close()
         # return all
 
-    def get_all_devices_features(self):
-        cur = self.con.cursor()
-        query = """
-        select
-            mqtt_feature.mqtt_feature_id,
-            mqtt_device.friendly_name,
-            mqtt_device.description as device_description,
-            strftime('%Y-%m-%d', mqtt_device.date, 'unixepoch', 'localtime') as date,
-            mqtt_feature.property,
-            mqtt_feature.description,
-            mqtt_feature.type,
-            mqtt_feature.access,
-            mqtt_feature.topic,
-            mqtt_feature.true_value,
-            mqtt_feature.false_value
-        from mqtt_device
-        left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
-        order by mqtt_feature.friendly_name, mqtt_feature.access desc
-        """
-        #print(query)
-        cur.execute(query)
-        all = cur.fetchall()
-        #print(all)
-        cur.close()
-        return all
+    # def get_all_devices_features(self):
+        # cur = self.con.cursor()
+        # query = """
+        # select
+            # mqtt_feature.mqtt_feature_id,
+            # mqtt_device.friendly_name,
+            # mqtt_device.description as device_description,
+            # strftime('%Y-%m-%d', mqtt_device.date, 'unixepoch', 'localtime') as date,
+            # mqtt_feature.property,
+            # mqtt_feature.description,
+            # mqtt_feature.type,
+            # mqtt_feature.access,
+            # mqtt_feature.topic,
+            # mqtt_feature.true_value,
+            # mqtt_feature.false_value
+        # from mqtt_device
+        # left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
+        # order by mqtt_feature.friendly_name, mqtt_feature.access desc
+        # """
+        # #print(query)
+        # cur.execute(query)
+        # all = cur.fetchall()
+        # #print(all)
+        # cur.close()
+        # return all
 
-    def get_manIP_device(self, rowid):
-        if rowid == None:
-            return None
-        cur = self.con.cursor()
-        cur.execute("""
-        select
-            mqtt_feature.rowid,
-            mqtt_device.friendly_name,
-            mqtt_feature.property,
-            mqtt_feature.type,
-            mqtt_feature.topic,
-            mqtt_feature.true_value,
-            mqtt_feature.false_value,
-            mqtt_feature.access
-            from mqtt_device
-            left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
-            where mqtt_feature.rowid = ?
-        """, (rowid,))
-        rec = cur.fetchone()
-        print(all)
-        cur.close()
-        return rec
+    # def get_manIP_device(self, rowid):
+        # if rowid == None:
+            # return None
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select
+            # mqtt_feature.rowid,
+            # mqtt_device.friendly_name,
+            # mqtt_feature.property,
+            # mqtt_feature.type,
+            # mqtt_feature.topic,
+            # mqtt_feature.true_value,
+            # mqtt_feature.false_value,
+            # mqtt_feature.access
+            # from mqtt_device
+            # left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
+            # where mqtt_feature.rowid = ?
+        # """, (rowid,))
+        # rec = cur.fetchone()
+        # print(all)
+        # cur.close()
+        # return rec
 
-    def update_manIP_feature(self,
-            value_type,
-            access,
-            topic,
-            true_value,
-            false_value,
-            rowid,
-            ):
-        cur = self.con.cursor()
-        print("database: topic", type(topic))
-        cur.execute("""update mqtt_feature
-            set type    = ?,
-            access      = ?,
-            topic   = ?,
-            true_value  = ?,
-            false_value = ?
-            where rowid = ?
-            """,(value_type,
-                access,
-                topic,
-                true_value,
-                false_value,
-                rowid,
-            ))
-        cur.close()
-        self.con.commit()
+    # def update_manIP_feature(self,
+            # value_type,
+            # access,
+            # topic,
+            # true_value,
+            # false_value,
+            # rowid,
+            # ):
+        # cur = self.con.cursor()
+        # print("database: topic", type(topic))
+        # cur.execute("""update mqtt_feature
+            # set type    = ?,
+            # access      = ?,
+            # topic   = ?,
+            # true_value  = ?,
+            # false_value = ?
+            # where rowid = ?
+            # """,(value_type,
+                # access,
+                # topic,
+                # true_value,
+                # false_value,
+                # rowid,
+            # ))
+        # cur.close()
+        # self.con.commit()
 
     # def get_wemo(self, row_id):
         # cur = self.con.cursor()
@@ -400,95 +400,95 @@ class database:
         # cur.close()
         # return rec
         
-    def delete_marked_devices(self):
-        cur = self.con.cursor()
-        try:
-            cur.execute('delete from mqtt_device where date = 0')
-        except:
-            print("delete_markerd_devices failed")
-        cur.close()
-        self.con.commit()
+    # def delete_marked_devices(self):
+        # cur = self.con.cursor()
+        # try:
+            # cur.execute('delete from mqtt_device where date = 0')
+        # except:
+            # print("delete_markerd_devices failed")
+        # cur.close()
+        # self.con.commit()
 
-    def mark_zb_devices_for_deletion(self):
-        cur = self.con.cursor()
-        try:
-            #cur.execute('''delete from mqtt_feature where mqtt_feature.friendly_name in
-            #                (select mqtt_device.friendly_name from mqtt_device where source = \"ZB\")''')
-            cur.execute('update mqtt_device set date = 0 where source = "ZB"')
-        except:
-            print("mark_zb_devices_for_deletion failed")
-        cur.close()
-        self.con.commit()
+    # def mark_zb_devices_for_deletion(self):
+        # cur = self.con.cursor()
+        # try:
+            # #cur.execute('''delete from mqtt_feature where mqtt_feature.friendly_name in
+            # #                (select mqtt_device.friendly_name from mqtt_device where source = \"ZB\")''')
+            # cur.execute('update mqtt_device set date = 0 where source = "ZB"')
+        # except:
+            # print("mark_zb_devices_for_deletion failed")
+        # cur.close()
+        # self.con.commit()
 
-    def delete_device(self,friendly_name):
-        xprint(f"delete_feature = {friendly_name}")
-        cur = self.con.cursor()
-        try:
-            cur.execute("delete from mqtt_device where friendly_name = ?", (friendly_name,))
-        except:
-            print(f"problem deleting {friendly_name}")
-        cur.close()
-        self.con.commit()
+    # def delete_device(self,friendly_name):
+        # xprint(f"delete_feature = {friendly_name}")
+        # cur = self.con.cursor()
+        # try:
+            # cur.execute("delete from mqtt_device where friendly_name = ?", (friendly_name,))
+        # except:
+            # print(f"problem deleting {friendly_name}")
+        # cur.close()
+        # self.con.commit()
 
-    def insert_or_ignore_device(self, description, name, source):
-        # first check to see if we have a major change
-        # notifiers may need this to reduce MQTT traffic
-        #
-        #
-        # we always update atleast for date
-        #
-        print("insert_or_ignore_device:", description, name, source)
-        cur = self.con.cursor()
-        cur.execute(
-            """
-            insert or ignore into mqtt_device
-                (description,
-                friendly_name,
-                source)
-            values (?,?,?)
-            """,
-                (description, name, source))
-        cur.close()
-        self.con.commit()
-        return
+    # def insert_or_ignore_device(self, description, name, source):
+        # # first check to see if we have a major change
+        # # notifiers may need this to reduce MQTT traffic
+        # #
+        # #
+        # # we always update atleast for date
+        # #
+        # print("insert_or_ignore_device:", description, name, source)
+        # cur = self.con.cursor()
+        # cur.execute(
+            # """
+            # insert or ignore into mqtt_device
+                # (description,
+                # friendly_name,
+                # source)
+            # values (?,?,?)
+            # """,
+                # (description, name, source))
+        # cur.close()
+        # self.con.commit()
+        # return
 
-    def insert_or_update_device(self, description, name, source):
-        cur = self.con.cursor()
-        cur.execute("select description from mqtt_device where friendly_name = ?", (name,))
-        row = cur.fetchone()
-        # new or reuse of a name, replace would fire cascade delete
-        if row is None or  row["description"] != description:
-            cur.execute(
-                """
-                insert or replace into mqtt_device
-                    (description,
-                    friendly_name,
-                    source)
-                values (?,?,?)
-                """,
-                    (description, name, source))
-            new = True
-        else: # exists, timestamp it
-            cur.execute("update mqtt_device set date = unixepoch() where friendly_name = ?", (name,))
-            new = False
-        cur.close()
-        self.con.commit()
-        return new
+    # def insert_or_update_device(self, description, name, source):
+        # cur = self.con.cursor()
+        # cur.execute("select description from mqtt_device where friendly_name = ?", (name,))
+        # row = cur.fetchone()
+        # # new or reuse of a name, replace would fire cascade delete
+        # if row is None or  row["description"] != description:
+            # cur.execute(
+                # """
+                # insert or replace into mqtt_device
+                    # (description,
+                    # friendly_name,
+                    # source)
+                # values (?,?,?)
+                # """,
+                    # (description, name, source))
+            # new = True
+        # else: # exists, timestamp it
+            # cur.execute("update mqtt_device set date = unixepoch() where friendly_name = ?", (name,))
+            # new = False
+        # cur.close()
+        # self.con.commit()
+        # return new
 
-    def get_all_devices(self):
-        cur = self.con.cursor()
-        cur.execute("""
-        select  distinct
-            friendly_name,
-            description,
-            source,
-            date
-        from mqtt_device
-        """)
-        all = cur.fetchall()
-        print(all)
-        cur.close()
-        return all
+    # def get_all_devices(self):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select  distinct
+            # friendly_name,
+            # description,
+            # source,
+            # date
+        # from mqtt_device
+        # """)
+        # all = cur.fetchall()
+        # print(all)
+        # cur.close()
+        # return all
 
     # def decode_access(self,access):
         # published = True if (access & 1) else False
@@ -504,43 +504,43 @@ class database:
         # #   cur = self.con.cursor()
         # return cur
 
-    def insert_device_feature(self, data_list):
-    # data_list should be a list of tuples or dictionaries
-        print("insert_device_feature:")
-        cur = self.con.cursor()
-        query = """
-            INSERT OR IGNORE INTO mqtt_feature (
-                friendly_name, property, description, type,
-                access, topic, true_value, false_value
-            ) VALUES (
-                :friendly_name, :property, :description, :type,
-                :access, :topic, :true_value, :false_value
-            )
-        """
-    # Use executemany for bulk performance
-        cur.execute(query, data_list)
-        if cur.rowcount > 0:
-            print(f"insert_device_feature Success! Inserted row with ID: {cur.lastrowid}")
-        else:
-            print("insert_device_feature Failure: No rows were inserted.")
-        self.con.commit()
-        return cur.rowcount
+    # def insert_device_feature(self, data_list):
+    # # data_list should be a list of tuples or dictionaries
+        # print("insert_device_feature:")
+        # cur = self.con.cursor()
+        # query = """
+            # INSERT OR IGNORE INTO mqtt_feature (
+                # friendly_name, property, description, type,
+                # access, topic, true_value, false_value
+            # ) VALUES (
+                # :friendly_name, :property, :description, :type,
+                # :access, :topic, :true_value, :false_value
+            # )
+        # """
+    # # Use executemany for bulk performance
+        # cur.execute(query, data_list)
+        # if cur.rowcount > 0:
+            # print(f"insert_device_feature Success! Inserted row with ID: {cur.lastrowid}")
+        # else:
+            # print("insert_device_feature Failure: No rows were inserted.")
+        # self.con.commit()
+        # return cur.rowcount
 
-    def get_feature_mqtt(self, rowid):
-        cur = self.con.cursor()
-        cur.execute("""
-        select
-            access,
-            topic,
-            true_value,
-            false_value
-            from mqtt_feature
-            where rowid = ?
-        """, (rowid,))
-        rec = cur.fetchone()
-        cur.close()
-        #print("get_feature_mqtt returned [%s]" % (rec,))
-        return rec
+    # def get_feature_mqtt(self, rowid):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select
+            # access,
+            # topic,
+            # true_value,
+            # false_value
+            # from mqtt_feature
+            # where rowid = ?
+        # """, (rowid,))
+        # rec = cur.fetchone()
+        # cur.close()
+        # #print("get_feature_mqtt returned [%s]" % (rec,))
+        # return rec
 
     # def delete_wemo(self, row_id):
         # cur = self.con.cursor()
@@ -633,108 +633,108 @@ class database:
         # #   print(e)
         # return all
 
-    def get_publish_devices(self):
-        cur = self.con.cursor()
-        cur.execute("""
-        select distinct
-            mqtt_feature_id,
-            -- source,
-            topic,
-            type,
-            property,
-            true_value,
-            false_value
-        from mqtt_feature
-        left join mqtt_device on mqtt_feature.friendly_name = mqtt_device.friendly_name
-        where  mqtt_feature.access = 'pub'
-        and (
-        (mqtt_device.source = "ZB" and type = "binary" )
-         or
-         mqtt_device.source != "ZB") 
-        order by topic desc
-        """)
-        all = cur.fetchall()
-        cur.close()
-        #tuple_rows = [tuple(row) for row in all]
-        #xprint(tuple_rows)
-        return all
+    # def get_publish_devices(self):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select distinct
+            # mqtt_feature_id,
+            # -- source,
+            # topic,
+            # type,
+            # property,
+            # true_value,
+            # false_value
+        # from mqtt_feature
+        # left join mqtt_device on mqtt_feature.friendly_name = mqtt_device.friendly_name
+        # where  mqtt_feature.access = 'pub'
+        # and (
+        # (mqtt_device.source = "ZB" and type = "binary" )
+         # or
+         # mqtt_device.source != "ZB") 
+        # order by topic desc
+        # """)
+        # all = cur.fetchall()
+        # cur.close()
+        # #tuple_rows = [tuple(row) for row in all]
+        # #xprint(tuple_rows)
+        # return all
 
-    def get_subscribe_devices(self):
-        cur = self.con.cursor()
-        cur.execute("""
-        select distinct
-            mqtt_feature_id,
-            -- source,
-            topic,
-            type,
-            property,
-            true_value,
-            false_value
-        from mqtt_feature
-        left join mqtt_device on mqtt_feature.friendly_name = mqtt_device.friendly_name
-        where  mqtt_feature.access = 'sub'
-        and 
-        (
-            (
-                mqtt_device.source = "ZB" and property = "state" 
-                AND 
-                type = "binary" 
-                AND 
-                topic like "%/set"
-            )
-            OR
-            mqtt_device.source != "ZB"
-        )
-        order by topic desc
-        """)
-        all = cur.fetchall()
-        cur.close()
-        return all
+    # def get_subscribe_devices(self):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select distinct
+            # mqtt_feature_id,
+            # -- source,
+            # topic,
+            # type,
+            # property,
+            # true_value,
+            # false_value
+        # from mqtt_feature
+        # left join mqtt_device on mqtt_feature.friendly_name = mqtt_device.friendly_name
+        # where  mqtt_feature.access = 'sub'
+        # and 
+        # (
+            # (
+                # mqtt_device.source = "ZB" and property = "state" 
+                # AND 
+                # type = "binary" 
+                # AND 
+                # topic like "%/set"
+            # )
+            # OR
+            # mqtt_device.source != "ZB"
+        # )
+        # order by topic desc
+        # """)
+        # all = cur.fetchall()
+        # cur.close()
+        # return all
 
-    def get_all_timers(self):
-        cur = self.con.cursor()
-        cur.execute("""
-        select
-            timer_id,
-            timers.mqtt_feature_id as mqtt_feature_id,
-            mqtt_feature.topic as topic,
-            mqtt_feature.true_value as true_value,
-            mqtt_feature.false_value as false_value,
-            days,
-            start_type,
-            start_hour,
-            start_minute,
-            start_offset,
-            stop_type,
-            stop_hour,
-            stop_minute,
-            stop_offset,
-            invert
-            from timers
-            join mqtt_feature on mqtt_feature.mqtt_feature_id = timers.mqtt_feature_id
-            order by topic
-        """)
-        all = cur.fetchall()
-        cur.close()
-        return all
+    # def get_all_timers(self):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select
+            # timer_id,
+            # timers.mqtt_feature_id as mqtt_feature_id,
+            # mqtt_feature.topic as topic,
+            # mqtt_feature.true_value as true_value,
+            # mqtt_feature.false_value as false_value,
+            # days,
+            # start_type,
+            # start_hour,
+            # start_minute,
+            # start_offset,
+            # stop_type,
+            # stop_hour,
+            # stop_minute,
+            # stop_offset,
+            # invert
+            # from timers
+            # join mqtt_feature on mqtt_feature.mqtt_feature_id = timers.mqtt_feature_id
+            # order by topic
+        # """)
+        # all = cur.fetchall()
+        # cur.close()
+        # return all
 
-    def get_all_triggers(self):
-        cur = self.con.cursor()
-        cur.execute("""
-        select
-            triggers.rowid,
-            pub_feature.topic as ptopic,
-            triggers.pub_payload,
-            sub_feature.topic as stopic,
-            triggers.sub_payload
-            from triggers
-            join mqtt_feature as sub_feature on sub_feature.mqtt_feature_id = triggers.sub_mqtt_feature_id
-            join mqtt_feature as pub_feature on pub_feature.mqtt_feature_id = triggers.pub_mqtt_feature_id
-            order by sub_feature.topic
-        """)
-        all = cur.fetchall()
-        cur.close()
-        return all
+    # def get_all_triggers(self):
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select
+            # triggers.rowid,
+            # pub_feature.topic as ptopic,
+            # triggers.pub_payload,
+            # sub_feature.topic as stopic,
+            # triggers.sub_payload
+            # from triggers
+            # join mqtt_feature as sub_feature on sub_feature.mqtt_feature_id = triggers.sub_mqtt_feature_id
+            # join mqtt_feature as pub_feature on pub_feature.mqtt_feature_id = triggers.pub_mqtt_feature_id
+            # order by sub_feature.topic
+        # """)
+        # all = cur.fetchall()
+        # cur.close()
+        # return all
 
     # def get_device_info(self, rowid):
         # cur = self.con.cursor()
@@ -753,33 +753,33 @@ class database:
         # print("get_device_info returned [%s]" % (rec,))
         # return rec
 
-    def get_timers_for_today(self):
-        print("get_timers_for_today")
-        cur = self.con.cursor()
-        cur.execute("""
-        select
-            timer_id,
-            mqtt_feature.mqtt_feature_id as mqtt_feature_id,
-            mqtt_feature.topic as topic,
-            mqtt_feature.true_value as true_value,
-            mqtt_feature.false_value as false_value,
-            days,
-            start_type,
-            start_hour,
-            start_minute,
-            start_offset,
-            stop_type,
-            stop_hour,
-            stop_minute,
-            stop_offset,
-            invert,
-            state
-            from timers
-            join mqtt_feature on mqtt_feature.mqtt_feature_id = timers.mqtt_feature_id
-            WHERE days LIKE strftime('%%%w%%','now' ,'localtime')
-        """)
-        all = cur.fetchall()
-        return all
+    # def get_timers_for_today(self):
+        # print("get_timers_for_today")
+        # cur = self.con.cursor()
+        # cur.execute("""
+        # select
+            # timer_id,
+            # mqtt_feature.mqtt_feature_id as mqtt_feature_id,
+            # mqtt_feature.topic as topic,
+            # mqtt_feature.true_value as true_value,
+            # mqtt_feature.false_value as false_value,
+            # days,
+            # start_type,
+            # start_hour,
+            # start_minute,
+            # start_offset,
+            # stop_type,
+            # stop_hour,
+            # stop_minute,
+            # stop_offset,
+            # invert,
+            # state
+            # from timers
+            # join mqtt_feature on mqtt_feature.mqtt_feature_id = timers.mqtt_feature_id
+            # WHERE days LIKE strftime('%%%w%%','now' ,'localtime')
+        # """)
+        # all = cur.fetchall()
+        # return all
         
     
        
@@ -919,6 +919,46 @@ def initialize(db):
                 xprint(f"\n{stmt}\n{e}")
                 exit()
         db.commit()
+        
+ def insert_or_update_device(db, description, name, source):
+        db.execute("select description from mqtt_device where friendly_name = ?", (name,))
+        row = db.fetchone()
+        # new or reuse of a name, replace would fire cascade delete
+        if row is None or  row["description"] != description:
+            db.execute(
+                """
+                insert or replace into mqtt_device
+                    (description,
+                    friendly_name,
+                    source)
+                values (?,?,?)
+                """,
+                    (description, name, source))
+            new = True
+        else: # exists, timestamp it
+            db.execute("update mqtt_device set date = unixepoch() where friendly_name = ?", (name,))
+            new = False
+        return new  
+              
+def insert_device_feature(db, data_list):
+    # data_list should be a list of tuples or dictionaries
+        print("insert_device_feature:")
+        query = """
+            INSERT OR IGNORE INTO mqtt_feature (
+                friendly_name, property, description, type,
+                access, topic, true_value, false_value
+            ) VALUES (
+                :friendly_name, :property, :description, :type,
+                :access, :topic, :true_value, :false_value
+            )
+        """
+    # Use executemany for bulk performance
+        db.execute(query, data_list)
+        if cur.rowcount > 0:
+            print(f"insert_device_feature Success! Inserted row with ID: {cur.lastrowid}")
+        else:
+            print("insert_device_feature Failure: No rows were inserted.")
+        return db.rowcount
                 
 def load_test_data():
     xprint("opening database")
