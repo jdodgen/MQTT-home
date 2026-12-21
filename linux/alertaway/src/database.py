@@ -196,34 +196,35 @@ CREATE TABLE IF NOT EXISTS config ( -- this is a singleton
 INSERT or ignore INTO config (id) VALUES (0);  -- this is a singleton
 PRAGMA foreign_keys = ON;
 """
-class database:
-    def __init__(self, row_factory=True):
-        import http_common as const
-        print(const.DB_NAME)
-        self.con = sqlite3.connect(const.DB_NAME, timeout=const.DB_TIMEOUT)
-        self.con.execute("PRAGMA foreign_keys = ON;")
-        #self.con.execute("PRAGMA full_column_names = 1;")
-        print("working directory[%s]" % os.getcwd())
-        if row_factory:
-            self.con.row_factory=sqlite3.Row
-        cur = self.con.cursor()
-        try:  # see if  db exists
-            cur.execute("select rowid from mqtt_device")
-            cur.close()
-        except:
-            cur.close()
-            initialize(self.con)
 
-    def __del__(self):
-        try:
-            self.con.commit()
-            self.con.close()
-        except:
-            pass
+# class database:
+    # def __init__(self, row_factory=True):
+        # import http_common as const
+        # print(const.DB_NAME)
+        # self.con = sqlite3.connect(const.DB_NAME, timeout=const.DB_TIMEOUT)
+        # self.con.execute("PRAGMA foreign_keys = ON;")
+        # #self.con.execute("PRAGMA full_column_names = 1;")
+        # print("working directory[%s]" % os.getcwd())
+        # if row_factory:
+            # self.con.row_factory=sqlite3.Row
+        # cur = self.con.cursor()
+        # try:  # see if  db exists
+            # cur.execute("select rowid from mqtt_device")
+            # cur.close()
+        # except:
+            # cur.close()
+            # initialize(self.con)
 
-    def close(self):
-        self.con.commit()
-        self.con.close()
+    # def __del__(self):
+        # try:
+            # self.con.commit()
+            # self.con.close()
+        # except:
+            # pass
+
+    # def close(self):
+        # self.con.commit()
+        # self.con.close()
 
     # def replace_password(self, pw):
         # if pw == "":
@@ -783,7 +784,7 @@ class database:
         
     
        
-    def test_data(self):
+def test_data():
         inserts = """
 INSERT INTO "mqtt_device" ("friendly_name","description","source") 
     VALUES ('Alarm chime','four chime alarm','manIP');
