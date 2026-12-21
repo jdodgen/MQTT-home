@@ -2,7 +2,7 @@ import os
 import jinja2
 import aiohttp_jinja2
 from aiohttp import web
-import database
+#import database
 import re
 import paho.mqtt.publish as publish
 #import message
@@ -10,6 +10,7 @@ import mqtt_hello
 import restart_service
 from fauxmo_manager import build_cfg
 import http_common as config
+import device_sql_tools as dev
 
 
 DB_NAME =   config.DB_NAME
@@ -17,7 +18,7 @@ OUR_PORT =  config.HTTP_MAIN_PORT
 
 #MAIN_Q=None  #  messages queue
 
-DB=None # built per process
+# DB=None # built per process
 #msg=None   # built per process from message.message
 # conditional print
 import os 
@@ -34,7 +35,7 @@ fauxmo_task = None
 
 # 1. Helper to replace your 'render' function
 async def render_response(request, error): #,  manIP_rowid=None): # update_ip=False, manIP_rowid=None):
-    global DB
+    # global DB
     # This replaces your 'render' function and uses the Jinja2 engine
     # flush the message MAIN_Q 
 #    while True:
@@ -44,32 +45,32 @@ async def render_response(request, error): #,  manIP_rowid=None): # update_ip=Fa
             # break
     
         #"devices": DB.get_all_devices_features(),
-        async with config.db_connect() as db:
-            async with db.execute("""
-                select
-                    mqtt_feature.mqtt_feature_id,
-                    mqtt_device.friendly_name,
-                    mqtt_device.description as device_description,
-                    strftime('%Y-%m-%d', mqtt_device.date, 'unixepoch', 'localtime') as date,
-                    mqtt_feature.property,
-                    mqtt_feature.description,
-                    mqtt_feature.type,
-                    mqtt_feature.access,
-                    mqtt_feature.topic,
-                    mqtt_feature.true_value,
-                    mqtt_feature.false_value
-                from mqtt_device
-                left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
-                order by mqtt_feature.friendly_name, mqtt_feature.access desc
-                """) as cursor:
+    async with config.db_connect() as db:
+        async with db.execute("""
+            select
+                mqtt_feature.mqtt_feature_id,
+                mqtt_device.friendly_name,
+                mqtt_device.description as device_description,
+                strftime('%Y-%m-%d', mqtt_device.date, 'unixepoch', 'localtime') as date,
+                mqtt_feature.property,
+                mqtt_feature.description,
+                mqtt_feature.type,
+                mqtt_feature.access,
+                mqtt_feature.topic,
+                mqtt_feature.true_value,
+                mqtt_feature.false_value
+            from mqtt_device
+            left join mqtt_feature on mqtt_feature.friendly_name = mqtt_device.friendly_name
+            order by mqtt_feature.friendly_name, mqtt_feature.access desc
+            """) as cursor:
             devices = await cursor.fetchall()
-        context = {
-        "error_message": error,
-        #"do_update_IP": update_ip,
-        #"man_ip": DB.get_manIP_device(manIP_rowid),
-        "devices": devices,
-        "nav_section": config.nav_section(raw=True)
-        }
+    context = {
+    "error_message": error,
+    #"do_update_IP": update_ip,
+    #"man_ip": DB.get_manIP_device(manIP_rowid),
+    "devices": devices,
+    "nav_section": config.nav_section(raw=True)
+    }
     return aiohttp_jinja2.render_template('main.html', request, context)
 
 # 2. Define Route Handlers
@@ -80,7 +81,7 @@ async def render_index(request):
 async def create_IP_device(request):
     error_msg=''
     if request.method == "POST":
-        global DB
+        #global DB
         data = await request.post()
         action = data.get("action")
         name = data["IP_frendly_name"]
@@ -112,7 +113,7 @@ async def create_IP_device(request):
                 }
             print("insert_device_feature")
             with config.db_connect_sync() as db:
-                database.insert_device_feature(db, data_list)
+                dev.insert_device_feature(db, data_list)
         else:
             error_msg = "Both name description, and access needed"  
     return await render_response(request, error_msg)  
@@ -150,24 +151,24 @@ async def whoareyou(request):
     myhost = os.uname()[1]
     return web.Response(text=f"iam/{myhost}")
     
-def send_mqtt_publish(feature_rowid, true_or_false):
+async def send_mqtt_publish(feature_rowid, true_or_false):
     print(f"send_mqtt_publish rowid[{feature_rowid}] [{true_or_false}]")
     async with config.db_connect() as db:
-		async with db.execute("""
-        select
-            access,
-            topic,
-            true_value,
-            false_value
-            from mqtt_feature
-            where rowid = ?
-        """, (feature_rowid,))  as cursor:
-		(access, 
-		topic, 
-		true_value, 
-		false_value, 
-		) = await cursor.fetchone()
-		#DB.get_feature_mqtt(feature_rowid)
+        async with db.execute("""
+            select
+                access,
+                topic,
+                true_value,
+                false_value
+                from mqtt_feature
+                where rowid = ?
+            """, (feature_rowid,))  as cursor:
+            (access, 
+            topic, 
+            true_value, 
+            false_value, 
+            ) = await cursor.fetchone()
+        #DB.get_feature_mqtt(feature_rowid)
     if true_or_false ==  "1":
         payload = true_value
     else:
@@ -178,7 +179,7 @@ def send_mqtt_publish(feature_rowid, true_or_false):
 async def all_devices(request):
     error = ""
     if request.method == "POST":
-        global DB
+        #global DB
         rowid=None
         update_IP = False
         data = await request.post()
@@ -195,7 +196,6 @@ async def all_devices(request):
             error="ZigBee devices refreshing"
         elif parts[0] == "delete_old":
             # subscribe.simple(const.zigbee2mqtt_bridge_devices, hostname=message.our_ip_address())
-            
             #db.delete_marked_devices()
             async with config.db_connect() as db:
                     await db.execute('delete from mqtt_device where date = 0')
@@ -204,7 +204,6 @@ async def all_devices(request):
             publish.single(mqtt_hello.hello_request_topic) 
             error="Auto IP devices refreshed"
         elif parts[0] == 'delete':
-            
             #DB.delete_device(parts[2])
             async with config.db_connect() as db:
                 await db.execute("delete from mqtt_device where friendly_name = ?", (parts[2],))
@@ -272,5 +271,5 @@ app.add_routes([
         # print("Error during web.run_app:", e)
     
 if __name__ == '__main__':
-    DB=database.database()
+    #DB=database.database()
     web.run_app(app, port=OUR_PORT)
